@@ -24,7 +24,7 @@ npm run dev
 
 | 명령                       | 확인하는 것                                        |
 | -------------------------- | -------------------------------------------------- |
-| `npm run check`            | 타입, 린트, 단위 검사                              |
+| `npm run check`            | 타입, 린트, 단위 검사. `redis-server` 필요         |
 | `npm run build`            | 운영 빌드                                          |
 | `npm run test:integration` | DB 통합 검사. Docker 필요                          |
 | `npm run test:e2e`         | 옛 앱의 브라우저 검사. 계정 필요                   |

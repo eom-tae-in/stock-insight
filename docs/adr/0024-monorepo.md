@@ -12,16 +12,16 @@
 - `eom-tae-in/stock-insight` 저장소 하나에 모두 담는다. 조직은 만들지 않고 저장소는 계속 공개한다.
 - 서비스 7개, 언어, 서비스별 DB와 배포는 그대로다([ADR-0001](./0001-services-and-languages.md)).
 
-| 폴더               | 담는 것                                                                                   |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| `services/<이름>/` | `web` `api-gateway` `auth` `analysis` `market-data` `trend-data` `insight`                |
-| `contracts/`       | 서비스별 API와 이벤트 약속서, 지표 정답 데이터, 핵심 흐름. 지금 위치 그대로 둔다          |
-| `deploy/`          | Kustomize, Helm 설정, Argo CD 설정, 봉인된 비밀값                                         |
-| `infra/`           | `local/`은 로컬 Compose, `tofu/`는 서버와 네트워크를 만드는 OpenTofu                      |
-| `e2e/`             | 핵심 흐름 5개의 전체 E2E와 가짜 공급자                                                    |
-| `docs/`            | 제품과 시스템 문서                                                                        |
-| `.github/`         | 이슈·PR 양식, 자동 검사와 배포 워크플로                                                   |
-| 맨 위              | README, 작업 규칙, 디자인 시스템, 문서 포맷과 커밋 훅만 맡는 `package.json`. 앱 코드 없음 |
+| 폴더               | 담는 것                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `services/<이름>/` | `web` `api-gateway` `auth` `analysis` `market-data` `trend-data` `insight`                                  |
+| `contracts/`       | 서비스별 API와 이벤트 약속서, 지표 정답 데이터, 핵심 흐름. 지금 위치 그대로 둔다                            |
+| `deploy/`          | Kustomize, Helm 설정, Argo CD 설정, 봉인된 비밀값                                                           |
+| `infra/`           | `local/`은 로컬 Compose, `postgres/`는 DB와 계정을 만드는 파일, `tofu/`는 서버와 네트워크를 만드는 OpenTofu |
+| `e2e/`             | 핵심 흐름 5개의 전체 E2E와 가짜 공급자                                                                      |
+| `docs/`            | 제품과 시스템 문서                                                                                          |
+| `.github/`         | 이슈·PR 양식, 자동 검사와 배포 워크플로                                                                     |
+| 맨 위              | README, 작업 규칙, 디자인 시스템, 문서 포맷과 커밋 훅만 맡는 `package.json`. 앱 코드 없음                   |
 
 **약속서를 맞추는 방법**
 

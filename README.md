@@ -110,12 +110,14 @@ stock-insight/
 ├── services/
 │   ├── web/          # 옛 Next.js 앱. 5-A에서 새 화면으로 바꾸고 옛 코드를 지움
 │   ├── api-gateway/  # Java. 토큰이 없는 요청을 막는 뼈대
-│   ├── auth/         # 아래 다섯은 역할과 작업 지침만 있고 코드는 아직 없음
+│   ├── auth/         # 아래 다섯은 켜지고 상태 확인만 되는 뼈대
 │   ├── analysis/
 │   ├── market-data/
 │   ├── trend-data/
 │   └── insight/
 ├── contracts/        # 서비스의 API·이벤트 약속서와 지표 정답 데이터
+├── infra/            # 로컬에서 전체를 띄우는 Compose, DB와 계정을 만드는 파일
+├── e2e/              # 핵심 흐름 E2E 자리. 아직 만들지 않음
 └── docs/             # 새 제품의 기준 문서. 옛 기록은 docs/legacy에만 있음
 ```
 
@@ -124,25 +126,33 @@ stock-insight/
 
 ## 어디까지 진행했나요?
 
-| 구분        | 상태                                                                                                     |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| 기존 서비스 | 종목·키워드·비교·저장·인증 구현, `prod` 데모 제공                                                        |
-| 새 제품     | 요구사항, 화면 규칙, 구조, API 약속서를 확정. 구현 전                                                    |
-| 다음 할 일  | 자동 검사와 로컬 실행 → 로그인과 데이터 수집. 진행 상태와 전체 순서는 [로드맵](./docs/ROADMAP.md)에 있음 |
+| 구분        | 상태                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| 기존 서비스 | 종목·키워드·비교·저장·인증 구현, `prod` 데모 제공                                            |
+| 새 제품     | 요구사항, 화면 규칙, 구조, API 약속서를 확정. 구현 전                                        |
+| 다음 할 일  | 로그인, 데이터 수집, 화면 디자인. 진행 상태와 전체 순서는 [로드맵](./docs/ROADMAP.md)에 있음 |
 
 ## 로컬 실행과 검증
 
-서비스마다 의존성과 명령이 따로입니다. Node.js **24 이상**과 Java 21을 씁니다. 전체를 한 번에 띄우는 환경은 로드맵 2-B에서 만듭니다.
+서비스마다 의존성과 명령이 따로입니다. Node.js **24 이상**과 Java 21을 씁니다. 전체는 Docker로 한 번에 띄웁니다.
 
-| 폴더                                                       | 실행과 검사                               |
-| ---------------------------------------------------------- | ----------------------------------------- |
-| [`services/web`](./services/web/README.md)                 | `npm ci` → `npm run dev`, `npm run check` |
-| [`services/api-gateway`](./services/api-gateway/README.md) | `./gradlew --no-daemon build`             |
-| [`contracts`](./contracts/README.md)                       | `npm ci` → `npm run check`                |
-| 맨 위                                                      | `npm ci` → `npm run format:check`         |
+```bash
+docker compose -f infra/local/compose.yaml up --build --wait
+```
+
+주소와 확인 방법은 [로컬 실행](./infra/local/README.md)에 있습니다.
+
+| 폴더                                                                                                                                                                     | 실행과 검사                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| [`services/web`](./services/web/README.md)                                                                                                                               | `npm ci` → `npm run dev`, `npm run check` |
+| [`services/api-gateway`](./services/api-gateway/README.md)                                                                                                               | `./gradlew --no-daemon build`             |
+| [`services/auth`](./services/auth/README.md), [`services/analysis`](./services/analysis/README.md)                                                                       | `./gradlew --no-daemon build`             |
+| [`services/market-data`](./services/market-data/README.md), [`services/trend-data`](./services/trend-data/README.md), [`services/insight`](./services/insight/README.md) | `go test ./...`                           |
+| [`contracts`](./contracts/README.md)                                                                                                                                     | `npm ci` → `npm run check`                |
+| 맨 위                                                                                                                                                                    | `npm ci` → `npm run format:check`         |
 
 맨 위에서 `npm ci`를 하면 커밋할 때 포맷을 맞추는 훅이 켜집니다. `services/web`의 파일을 커밋하려면 그 폴더에서도 `npm ci`가 필요합니다.
-GitHub Actions는 2-B까지 꺼 두고, Vercel 자동 배포도 껐습니다(`vercel.json`).
+PR마다 GitHub Actions가 전체를 검사합니다(`.github/workflows/ci.yml`). Vercel 자동 배포는 껐습니다(`vercel.json`).
 
 ## 더 살펴보기
 

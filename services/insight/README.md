@@ -1,12 +1,30 @@
 # insight
 
-관계 계산과 관계 찾기을 맡는다. **아직 코드가 없다.** 뼈대는 로드맵 2-B, 기능은 4-B에서 만든다.
+관계 계산과 관계 찾기를 맡는다. **지금은 켜지고 상태 확인만 되는 뼈대다.** 기능은 로드맵 4-B에서 만든다.
 
 ## 다른 서비스와의 관계
 
 - 부르는 곳: `web`(`api-gateway`를 거침), `analysis`(찾기 요청)
 - 부르는 대상: `market-data`, `trend-data`, Claude API(후보 고르기)
 - 받는 이벤트: `prices.updated`, `split.detected`, `interest.updated`
+
+## 실행과 검사
+
+Go 버전은 `go.mod`에 있다.
+
+```bash
+go test ./...                     # 단위 검사
+go test -tags integration ./...   # 빈 PostgreSQL에 Flyway를 적용하고 확인. Docker 필요
+```
+
+| 환경 변수      | 내용                                                 |
+| -------------- | ---------------------------------------------------- |
+| `DATABASE_URL` | `postgres://<계정>:<비밀번호>@<주소>:<포트>/insight` |
+
+- 상태 확인: `/livez`(살아 있음), `/readyz`(DB까지 준비됨)
+- DB 변경 파일은 `migrations/`에 둔다. 서비스가 켜지기 전에 Flyway 이미지가 적용한다.
+
+전체를 띄우는 방법은 [로컬 실행](../../infra/local/README.md)에 있다.
 
 ## 기술
 
