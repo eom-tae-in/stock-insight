@@ -3,7 +3,7 @@
 - 작성: 2026-10-14, 정리: 2026-12-23
 - **적용 시점: 새 조직과 저장소를 만드는 2단계([로드맵](./ROADMAP.md)).** 그 전까지 이 저장소는 [AGENTS.md](../AGENTS.md)를 따르고, 기본 브랜치는 `develop`이며 GitHub Actions를 켜지 않습니다.
 - 결정 요약: [ADR-0002](./adr/0002-organization-and-repositories.md), [ADR-0019](./adr/0019-ci-cd-and-branches.md)
-- 기존 규칙(`AGENTS.md`의 "GitHub workflow")을 이어받고, 아래 내용을 바꾸거나 더합니다.
+- 기존 규칙(`AGENTS.md`의 "GitHub")을 이어받고, 아래 내용을 바꾸거나 더합니다.
 
 ---
 
@@ -24,6 +24,7 @@
 - 공통 Go 라이브러리 저장소는 두지 않습니다. 같이 쓰는 코드는 서비스마다 조금 복사하고, 커지면 그때 분리합니다.
 - Config 서버는 두지 않습니다. 설정은 `platform`의 ConfigMap·Secret으로 넣습니다.
 - **README:** 저장소마다 README에 다음을 적습니다. ① 이 저장소의 역할 ② 다른 저장소와의 관계(누구를 부르고 누가 부르는지, 어떤 이벤트를 내고 받는지) ③ 로컬 실행 방법 ④ 주요 기술과 선택 이유.
+- **작업 지침:** 저장소마다 `AGENTS.md`와, 그것을 불러오는 `CLAUDE.md`를 둡니다. [지침 틀](./REPO_GUIDE_TEMPLATE.md)을 복사해 채웁니다.
 - 이슈는 조직 Project 보드 하나에서 모든 저장소를 모아 봅니다.
 - 컨테이너 이미지는 `ghcr.io/stock-insight-kr/<저장소>:<병합 커밋 해시>`로 올립니다(4절).
 
@@ -202,7 +203,7 @@ Closes #
 
 **먼저 지울 레거시 흔적 (기존 저장소, `web`으로 바꾸기 전)**
 
-- `CLAUDE.md`·`AGENTS.md`의 "CI/CD 제거, Actions 활성화 금지" 문구
+- `AGENTS.md`의 "GitHub Actions를 껐다" 규칙과 옛 구조 설명. 파일은 지우지 않고 [지침 틀](./REPO_GUIDE_TEMPLATE.md)의 `web` 내용으로 바꿉니다. `CLAUDE.md`는 그대로 둡니다.
 - Vercel 배포 흔적: `api/pytrends.py`, `requirements.txt`, `.python-version`, README·`.env.example`·`src/lib/env.ts`의 Vercel 관련 내용
 - 저장소의 GitHub Actions 비활성 설정 해제
 
@@ -275,6 +276,7 @@ Closes #
 
 ## 8. 그대로 유지하는 규칙
 
+- 작업자는 사용자 계정으로만 남깁니다. AI 도구의 공동 작업자 줄, 세션 링크, 생성 표시, 도구 이름을 넣은 브랜치를 쓰지 않습니다. squash 본문에 PR 본문이 들어가므로 PR 본문에도 넣지 않습니다.
 - 이슈·PR에 담당자와 라벨을 지정합니다.
 - PR 본문에 `Closes #이슈번호`를 넣습니다. PR을 만든 것만으로 이슈를 닫지 않습니다.
 - 로컬 `scripts/`는 커밋하지 않습니다. 비밀값은 커밋하지 않습니다(공개 저장소라 특히 중요).
