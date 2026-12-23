@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>가입 동의 | StockInsight</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --background: light-dark(#f5f6f8, #111318);
+        --card: light-dark(#ffffff, #1b1e25);
+        --text: light-dark(#16181d, #f2f3f5);
+        --muted: light-dark(#5c6370, #a5acb8);
+        --border: light-dark(#dfe2e8, #343945);
+        --primary: light-dark(#1f5eff, #7da2ff);
+        --on-primary: light-dark(#ffffff, #10131a);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px 16px;
+        background: var(--background);
+        color: var(--text);
+        font-family:
+          Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR',
+          sans-serif;
+        line-height: 1.5;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        padding: 32px 24px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 24px;
+      }
+      p {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+      }
+      input[type='checkbox'] {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        accent-color: var(--primary);
+      }
+      a {
+        color: var(--primary);
+      }
+      button {
+        width: 100%;
+        height: 48px;
+        margin-top: 24px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>가입 동의</h1>
+      <p>처음 오셨네요. 아래 세 가지를 확인하면 가입이 끝나요.</p>
+      <form method="post" action="/signup">
+        <input
+          type="hidden"
+          name="terms_version"
+          th:value="${terms.version()}"
+        />
+        <input type="hidden" name="csrf_token" th:value="${_csrf.token}" />
+        <label>
+          <input type="checkbox" name="terms_agreed" value="true" required />
+          <span
+            ><a
+              th:if="${!#strings.isEmpty(terms.termsUrl())}"
+              th:href="${terms.termsUrl()}"
+              target="_blank"
+              rel="noopener"
+              >이용약관</a
+            ><span th:if="${#strings.isEmpty(terms.termsUrl())}">이용약관</span
+            >에 동의해요 (필수)</span
+          >
+        </label>
+        <label>
+          <input type="checkbox" name="privacy_agreed" value="true" required />
+          <span
+            ><a
+              th:if="${!#strings.isEmpty(terms.privacyUrl())}"
+              th:href="${terms.privacyUrl()}"
+              target="_blank"
+              rel="noopener"
+              >개인정보처리방침</a
+            ><span th:if="${#strings.isEmpty(terms.privacyUrl())}"
+              >개인정보처리방침</span
+            >에 동의해요 (필수)</span
+          >
+        </label>
+        <label>
+          <input type="checkbox" name="over_14" value="true" required />
+          <span>만 14세 이상이에요 (필수)</span>
+        </label>
+        <button type="submit">동의하고 가입하기</button>
+      </form>
+    </main>
+  </body>
+</html>
