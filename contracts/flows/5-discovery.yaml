@@ -1,0 +1,374 @@
+name: 관계 찾기
+summary: 엔비디아와 관계 높은 키워드를 찾고, 1위를 "+"로 저장한다.
+after: 2-save-card
+steps:
+  - call: insight.findDiscoveries
+    from: web
+    token: ${access_token}
+    note: 전에 찾은 결과가 있으면 바로 보여 준다. 없으면 설명 카드와 "찾기 시작"을 보여 준다
+    query: { base_series_key: '${stock_key}', target: KEYWORD }
+    expect: { status: 200, body: { items: [] } }
+  - call: analysis.requestDiscovery
+    from: web
+    token: ${access_token}
+    body: { base_series_key: '${stock_key}', target: KEYWORD }
+    expect:
+      status: 202
+      body:
+        discovery_id: 0193f0d0-0000-7000-8000-000000000001
+        charged: true
+        quota: { limit: 3, remaining: 2, resets_at: '2026-12-22T15:00:00Z' }
+    save: { discovery_id: /discovery_id }
+  - call: insight.startDiscovery
+    from: analysis
+    token: ${analysis_token}
+    note: 앞 단계의 202를 주기 전에 analysis가 부른다. 사용자 번호는 보내지 않는다
+    body: { base_series_key: '${stock_key}', target: KEYWORD }
+    expect:
+      status: 202
+      body: { discovery_id: '${discovery_id}', created: true }
+  - call: auth.issueToken
+    from: insight
+    credentials: insight
+    body: { grant_type: client_credentials, scope: internal }
+    expect:
+      status: 200
+      headers: { Cache-Control: no-store }
+      body:
+        {
+          access_token: eyJhbGciOiJSUzI1NiJ9.insight.sig,
+          token_type: Bearer,
+          expires_in: 600,
+          scope: internal,
+        }
+    save: { insight_token: /access_token }
+  - client: insight가 종목명만 Claude에 보내 후보 검색어 20개를 받는다
+    makes: { candidate_1: HBM, candidate_2: 데이터센터 }
+  - call: trend-data.resolveInterestKey
+    from: insight
+    token: ${insight_token}
+    note: 후보마다 부른다. 여기서는 첫 후보만 적는다
+    query: { provider: NAVER, keyword: '${candidate_1}' }
+    expect:
+      status: 200
+      body:
+        {
+          series_key: naver|hbm|device=all|gender=all|age=all,
+          provider: NAVER,
+          keyword: hbm,
+          state: NOT_COLLECTED,
+        }
+    save: { candidate_key: /series_key }
+  - call: trend-data.startCollection
+    from: insight
+    token: ${insight_token}
+    body: { series_keys: ['${candidate_key}'], purpose: DISCOVERY }
+    expect:
+      status: 202
+      body:
+        {
+          items:
+            [{ series_key: '${candidate_key}', state: QUEUED, created: true }],
+        }
+  - call: insight.getDiscovery
+    from: web
+    token: ${access_token}
+    note: 끝날 때까지 몇 초마다 다시 부른다. 다른 화면에 다녀와도 같은 번호로 이어 본다
+    path: { discovery_id: '${discovery_id}' }
+    expect:
+      status: 200
+      body:
+        discovery_id: ${discovery_id}
+        base_series_key: ${stock_key}
+        target: KEYWORD
+        state: RUNNING
+        stage: COLLECTING
+        progress: { done: 7, total: 20 }
+        candidate_count: 20
+        passed_count: null
+  - event: trend-data/interest.updated
+    to: [insight]
+    data:
+      {
+        series_key: '${candidate_key}',
+        revision: 1,
+        data_through: '2026-12-21',
+      }
+  - call: trend-data.getInterestSeries
+    from: insight
+    token: ${insight_token}
+    query: { keys: ['${candidate_key}'], interval: day }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${candidate_key}
+            provider: NAVER
+            keyword: hbm
+            interval: day
+            resolution: day
+            state: READY
+            updated_at: '2026-12-22T03:00:20Z'
+            revision: 1
+            range: { start: '2021-12-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2026-12-21',
+                  covers: { start: '2026-12-21', end: '2026-12-21' },
+                  value: 74.1,
+                  average: 70.3,
+                  yoy_percent: null,
+                }
+            missing: []
+  - client: 시장 영향을 빼는 데 쓸 지수의 키는 insight의 설정값이다
+    makes: { index_key: INDEX|NASDAQ }
+  - call: market-data.getPriceSeries
+    from: insight
+    token: ${insight_token}
+    query: { keys: ['${stock_key}', '${index_key}'], interval: day }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${stock_key}
+            name: 엔비디아
+            currency: USD
+            interval: day
+            state: READY
+            updated_at: '2026-12-22T01:01:30Z'
+            range: { start: '2020-06-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2026-12-21',
+                  open: 181,
+                  high: 183,
+                  low: 180.2,
+                  close: 182.4,
+                  volume: 160000000,
+                  traded_close: 182.4,
+                  average: 180.9,
+                  yoy_percent: null,
+                  gap_percent: null,
+                }
+            missing: []
+            splits: [{ date: '2024-06-10', from: 1, to: 10 }]
+          - series_key: ${index_key}
+            name: 나스닥 종합
+            currency: null
+            interval: day
+            state: READY
+            updated_at: '2026-12-21T22:10:00Z'
+            range: { start: '2020-06-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2026-12-21',
+                  open: 23400.1,
+                  high: 23510.4,
+                  low: 23350,
+                  close: 23480.2,
+                  volume: 0,
+                  traded_close: 23480.2,
+                  average: 23390.4,
+                  yoy_percent: null,
+                  gap_percent: null,
+                }
+            missing: []
+            splits: []
+  - call: insight.getDiscovery
+    from: web
+    token: ${access_token}
+    path: { discovery_id: '${discovery_id}' }
+    expect:
+      status: 200
+      body:
+        discovery_id: ${discovery_id}
+        base_series_key: ${stock_key}
+        target: KEYWORD
+        state: SUCCEEDED
+        stage: DONE
+        progress: { done: 20, total: 20 }
+        candidate_count: 20
+        passed_count: 1
+  - call: insight.listDiscoveryResults
+    from: web
+    token: ${access_token}
+    path: { discovery_id: '${discovery_id}' }
+    expect:
+      status: 200
+      body:
+        items:
+          - rank: 1
+            series_key: ${candidate_key}
+            name: HBM
+            relation:
+              verdict: CLEAR
+              direction: SAME
+              lag_weeks: 1
+              correlation: 0.46
+              period: { from: '2025-12-22', to: '2026-12-21' }
+              calculated_at: '2026-12-22T03:00:31Z'
+        total: 1
+        next_cursor: null
+    save: { found_key: /items/0/series_key, found_name: /items/0/name }
+  - call: trend-data.getInterestSeries
+    from: web
+    token: ${access_token}
+    note: 1위가 처음부터 선택되어 있으므로 오른쪽 차트를 그린다. 주가는 2번 흐름과 같은 방법으로 받는다
+    query: { keys: ['${found_key}'], interval: week }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${found_key}
+            provider: NAVER
+            keyword: hbm
+            interval: week
+            resolution: week
+            state: READY
+            updated_at: '2026-12-22T03:00:20Z'
+            revision: 1
+            range: { start: '2021-12-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2026-12-14',
+                  covers: { start: '2026-12-14', end: '2026-12-20' },
+                  value: 79.4,
+                  average: 71.05,
+                  yoy_percent: 61.3,
+                }
+            missing: []
+  - call: analysis.createCard
+    from: web
+    token: ${access_token}
+    note: '"+"를 누르면 종목에서 찾았으므로 내 종목에 저장된다'
+    body:
+      collection: STOCKS
+      interest_series_key: ${found_key}
+      stock_series_key: ${stock_key}
+      keyword_label: ${found_name}
+    expect:
+      status: 201
+      body:
+        card_id: 0193f0b0-0000-7000-8000-000000000003
+        collection: STOCKS
+        keyword: { series_key: '${found_key}', label: HBM, provider: NAVER }
+        stock:
+          {
+            series_key: '${stock_key}',
+            name: 엔비디아,
+            ticker: NVDA,
+            market: NASDAQ,
+          }
+        created_at: '2026-12-22T03:01:00Z'
+    save: { found_card_id: /card_id }
+  - event: analysis/subscription.changed
+    to: [trend-data]
+    data:
+      {
+        subscription_id: '${found_card_id}',
+        series_key: '${found_key}',
+        state: ACTIVE,
+        version: 1,
+      }
+branches:
+  - name: 키워드에서 국내 종목을 찾는다
+    steps:
+      - call: analysis.requestDiscovery
+        from: web
+        token: ${access_token}
+        body: { base_series_key: '${interest_key}', target: KR_STOCK }
+        expect:
+          status: 202
+          body:
+            discovery_id: 0193f0d0-0000-7000-8000-000000000002
+            charged: true
+            quota:
+              { limit: 10, remaining: 9, resets_at: '2026-12-22T15:00:00Z' }
+        save: { stock_discovery_id: /discovery_id }
+      - call: market-data.listClosingPrices
+        from: insight
+        token: ${insight_token}
+        note: insight가 하루 한 번 받아 둔 복사본이 없을 때만 부른다
+        query: { country: KR }
+        expect:
+          status: 200
+          body:
+            revision: 813
+            items:
+              [
+                {
+                  series_key: KR|005930,
+                  dates: ['2026-12-17', '2026-12-18'],
+                  closes: [88900, 89500],
+                },
+              ]
+            next_cursor: null
+      - call: market-data.listStocks
+        from: insight
+        token: ${insight_token}
+        query: { country: KR }
+        expect:
+          status: 200
+          body:
+            items:
+              - series_key: KR|005930
+                ticker: '005930'
+                name: 삼성전자
+                country: KR
+                market: KOSPI
+                product_type: STOCK
+                leveraged: false
+                market_cap: 520000000000000
+                average_trading_value: 1400000000000
+            next_cursor: null
+      - call: insight.listDiscoveryResults
+        from: web
+        token: ${access_token}
+        note: 칩을 켜면 레버리지·인버스도 함께 온다
+        path: { discovery_id: '${stock_discovery_id}' }
+        query: { markets: [KOSPI], include_leveraged: true }
+        expect:
+          status: 200
+          body:
+            items:
+              - rank: 1
+                series_key: KR|005930
+                name: 삼성전자
+                stock:
+                  ticker: '005930'
+                  market: KOSPI
+                  product_type: STOCK
+                  leveraged: false
+                  market_cap: 520000000000000
+                  average_trading_value: 1400000000000
+                relation:
+                  verdict: CLEAR
+                  direction: SAME
+                  lag_weeks: 0
+                  correlation: 0.43
+                  period: { from: '2025-12-22', to: '2026-12-21' }
+                  calculated_at: '2026-12-22T03:10:00Z'
+            total: 1
+            next_cursor: null
+  - name: 통과한 것이 없다
+    steps:
+      - call: insight.listDiscoveryResults
+        from: web
+        token: ${access_token}
+        path: { discovery_id: '${discovery_id}' }
+        expect:
+          { status: 200, body: { items: [], total: 0, next_cursor: null } }
+  - name: 오늘 찾기 횟수를 다 썼다
+    steps:
+      - call: analysis.requestDiscovery
+        from: web
+        token: ${access_token}
+        body: { base_series_key: '${stock_key}', target: KEYWORD }
+        expect:
+          status: 429
+          body:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            code: DAILY_LIMIT_EXCEEDED
+            quota: { limit: 3, remaining: 0, resets_at: '2026-12-22T15:00:00Z' }

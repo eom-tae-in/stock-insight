@@ -1,0 +1,181 @@
+name: 로그인
+summary: 처음 온 사람이 카카오로 가입하고, 토큰을 갱신하고, 로그아웃한다.
+inputs:
+  client_id: web
+  redirect_uri: https://stock-insight.example.com/api/auth/callback
+  home_uri: https://stock-insight.example.com/
+  provider: kakao # 사용자가 누른 버튼
+steps:
+  - client: 'web 서버가 state, nonce, PKCE 값을 만들어 Redis에 잠깐 저장한다'
+    makes:
+      state: st-4f0c7a1e9b2d4c55
+      nonce: no-8a1d3c5e7f902b46
+      code_verifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+      code_challenge: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+  - call: auth.authorize
+    from: browser
+    query:
+      response_type: code
+      client_id: ${client_id}
+      redirect_uri: ${redirect_uri}
+      scope: openid
+      state: ${state}
+      nonce: ${nonce}
+      code_challenge: ${code_challenge}
+      code_challenge_method: S256
+      provider: ${provider}
+    expect:
+      status: 302
+      headers:
+        Location: https://kauth.kakao.com/oauth/authorize?client_id=kakao-app&response_type=code&state=social-7c21
+    save: { social_state: Location?state }
+  - client: 사용자가 카카오에서 로그인하고 동의하면 카카오가 브라우저를 auth로 돌려보낸다
+    uses: [social_state]
+    makes: { social_code: kakao-code-1f9e }
+  - call: auth.socialCallback
+    from: browser
+    path: { provider: '${provider}' }
+    query: { state: '${social_state}', code: '${social_code}' }
+    expect:
+      status: 302
+      headers: { Location: /signup }
+  - call: auth.getSignupPage
+    from: browser
+    expect:
+      { status: 200, body: '<form method="post" action="/signup">…</form>' }
+  - client: 사용자가 세 칸을 체크하고 가입을 누른다. 숨은 칸은 폼에 들어 있던 값이다
+    makes: { terms_version: '2026-12-01', csrf_token: csrf-5d2a }
+  - call: auth.submitSignup
+    from: browser
+    body:
+      terms_agreed: 'true'
+      privacy_agreed: 'true'
+      over_14: 'true'
+      terms_version: ${terms_version}
+      csrf_token: ${csrf_token}
+    expect:
+      status: 302
+      headers:
+        Location: https://auth.example.com/oauth2/authorize?response_type=code&client_id=web&state=st-4f0c7a1e9b2d4c55
+  - call: auth.authorize
+    from: browser
+    query:
+      response_type: code
+      client_id: ${client_id}
+      redirect_uri: ${redirect_uri}
+      scope: openid
+      state: ${state}
+      nonce: ${nonce}
+      code_challenge: ${code_challenge}
+      code_challenge_method: S256
+      provider: ${provider}
+    expect:
+      status: 302
+      headers:
+        Location: https://stock-insight.example.com/api/auth/callback?code=ac-93be10&state=st-4f0c7a1e9b2d4c55
+    save: { code: Location?code, returned_state: Location?state }
+  - client: web 서버가 돌아온 state가 자기가 만든 것과 같은지 확인한다
+    uses: [state, returned_state]
+  - call: auth.issueToken
+    from: web
+    credentials: web
+    body:
+      grant_type: authorization_code
+      code: ${code}
+      redirect_uri: ${redirect_uri}
+      code_verifier: ${code_verifier}
+    expect:
+      status: 200
+      headers: { Cache-Control: no-store }
+      body:
+        access_token: eyJhbGciOiJSUzI1NiJ9.user-1.sig
+        token_type: Bearer
+        expires_in: 600
+        refresh_token: rt-1
+        id_token: eyJhbGciOiJSUzI1NiJ9.id-1.sig
+        scope: openid
+    save:
+      {
+        access_token: /access_token,
+        refresh_token: /refresh_token,
+        id_token: /id_token,
+      }
+  - call: auth.getJwks
+    from: web
+    expect:
+      status: 200
+      body:
+        keys:
+          [{ kty: RSA, kid: key-1, use: sig, alg: RS256, n: sXch…, e: AQAB }]
+  - client: web 서버가 id_token의 서명과 nonce를 확인하고, 토큰을 Redis 세션에 넣고, 브라우저에는 HttpOnly 쿠키만 준다
+    uses: [id_token, nonce, access_token, refresh_token]
+  - call: auth.getAccount
+    from: web
+    token: ${access_token}
+    expect:
+      status: 200
+      body:
+        user_id: 0193f0aa-0000-7000-8000-000000000001
+        provider: kakao
+        email: null
+        created_at: '2026-12-22T00:10:00Z'
+branches:
+  - name: 토큰이 끝나면 갱신한다
+    steps:
+      - call: auth.issueToken
+        from: web
+        credentials: web
+        body: { grant_type: refresh_token, refresh_token: '${refresh_token}' }
+        expect:
+          status: 200
+          headers: { Cache-Control: no-store }
+          body:
+            access_token: eyJhbGciOiJSUzI1NiJ9.user-2.sig
+            token_type: Bearer
+            expires_in: 600
+            refresh_token: rt-2
+            scope: openid
+        save: { access_token: /access_token, new_refresh_token: /refresh_token }
+      - call: auth.issueToken
+        from: web
+        credentials: web
+        note: 이미 쓴 refresh 토큰이 다시 오면 그 로그인의 토큰을 모두 끊는다
+        body: { grant_type: refresh_token, refresh_token: '${refresh_token}' }
+        expect: { status: 400, body: { error: invalid_grant } }
+      - call: auth.issueToken
+        from: web
+        credentials: web
+        note: 그래서 방금 받은 새 토큰도 쓸 수 없다
+        body:
+          { grant_type: refresh_token, refresh_token: '${new_refresh_token}' }
+        expect: { status: 400, body: { error: invalid_grant } }
+  - name: 로그아웃한다
+    steps:
+      - call: auth.revokeToken
+        from: web
+        credentials: web
+        body: { token: '${refresh_token}', token_type_hint: refresh_token }
+        expect: { status: 200 }
+      - client: web 서버가 Redis 세션과 쿠키를 지운다
+      - call: auth.logout
+        from: browser
+        query:
+          {
+            id_token_hint: '${id_token}',
+            post_logout_redirect_uri: '${home_uri}',
+          }
+        expect:
+          status: 302
+          headers: { Location: 'https://stock-insight.example.com/' }
+  - name: 카카오 화면에서 취소한다
+    steps:
+      - client: 카카오가 오류를 붙여 브라우저를 돌려보낸다
+        makes: { social_error: access_denied }
+      - call: auth.socialCallback
+        from: browser
+        path: { provider: '${provider}' }
+        query: { state: '${social_state}', error: '${social_error}' }
+        expect:
+          status: 302
+          headers:
+            Location: https://stock-insight.example.com/api/auth/callback?error=access_denied&state=st-4f0c7a1e9b2d4c55

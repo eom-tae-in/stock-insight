@@ -1,0 +1,518 @@
+openapi: 3.0.3
+info:
+  title: auth
+  version: v1
+  description: |
+    소셜 로그인, 토큰 발급, 계정을 맡는다. 표준 OAuth 2.0 / OIDC 발급 서버다.
+
+    - 브라우저가 직접 오는 주소는 `/oauth2/authorize`, `/login/**`, `/signup`, `/connect/logout`뿐이다.
+    - `web` 서버는 `/oauth2/token`과 `/oauth2/revoke`를, 각 서비스는 `/oauth2/jwks`를 부른다.
+    - `/api/v1/**`은 다른 서비스처럼 `api-gateway`를 거친다.
+servers:
+  - url: https://auth.example.com
+tags:
+  - name: oidc
+    description: 표준 로그인 절차
+  - name: signup
+    description: 소셜 로그인과 가입 동의
+  - name: account
+    description: 내 계정
+security: []
+paths:
+  /.well-known/openid-configuration:
+    get:
+      operationId: getOpenidConfiguration
+      tags: [oidc]
+      summary: 발급 서버 정보
+      responses:
+        '200':
+          description: OIDC Discovery 문서
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenidConfiguration'
+        '500':
+          $ref: '#/components/responses/Problem'
+  /oauth2/jwks:
+    get:
+      operationId: getJwks
+      tags: [oidc]
+      summary: 토큰 서명을 확인할 공개키
+      responses:
+        '200':
+          description: JWK Set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Jwks'
+        '500':
+          $ref: '#/components/responses/Problem'
+  /oauth2/authorize:
+    get:
+      operationId: authorize
+      tags: [oidc]
+      summary: 로그인 시작
+      description: |
+        Authorization Code + PKCE(S256)만 받는다. 로그인 전이면 `provider`가 가리키는 소셜 로그인으로 보낸다.
+        로그인과 가입 동의가 끝난 브라우저가 다시 오면 `redirect_uri`로 `code`와 `state`를 붙여 보낸다.
+        `client_id`나 `redirect_uri`가 틀리면 돌려보내지 않고 400을 준다. 그 밖의 오류는 `redirect_uri`에 `error`를 붙여 알린다.
+      parameters:
+        - name: response_type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [code]
+        - name: client_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: redirect_uri
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+        - name: scope
+          in: query
+          required: true
+          description: '`openid`를 꼭 넣는다.'
+          schema:
+            type: string
+            enum: [openid]
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 16
+        - name: nonce
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 16
+        - name: code_challenge
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 43
+            maxLength: 128
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [S256]
+        - name: provider
+          in: query
+          required: true
+          description: 사용자가 `web`의 로그인 화면에서 누른 버튼
+          schema:
+            $ref: '#/components/schemas/Provider'
+      responses:
+        '302':
+          $ref: '#/components/responses/Redirect'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /login/oauth2/code/{provider}:
+    get:
+      operationId: socialCallback
+      tags: [signup]
+      summary: 소셜 로그인에서 돌아오는 주소
+      description: |
+        공급자의 `code`를 확인하고 "공급자 + 공급자의 사용자 번호"로 계정을 찾는다.
+        계정이 있으면 `/oauth2/authorize`로, 처음이면 `/signup`으로 보낸다.
+        사용자가 취소했거나 공급자 확인에 실패하면 `redirect_uri`로 `error`를 붙여 보낸다.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Provider'
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code
+          in: query
+          description: 성공했을 때만 온다
+          schema:
+            type: string
+        - name: error
+          in: query
+          description: 취소하거나 실패했을 때만 온다
+          schema:
+            type: string
+      responses:
+        '302':
+          $ref: '#/components/responses/Redirect'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /signup:
+    get:
+      operationId: getSignupPage
+      tags: [signup]
+      summary: 가입 동의 화면
+      description: |
+        소셜 로그인을 마쳤지만 아직 계정이 없는 브라우저만 볼 수 있다. 아니면 400이다.
+        폼에는 `terms_version`과 `csrf_token`이 숨은 칸으로 들어 있다. 여기까지는 계정을 만들지 않는다.
+      responses:
+        '200':
+          description: 약관 동의와 만 14세 이상 확인 폼
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: submitSignup
+      tags: [signup]
+      summary: 가입
+      description: 셋 다 동의해야 계정을 만들고 `/oauth2/authorize`로 보낸다. 하나라도 빠지면 만들지 않고 400을 준다.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignupForm'
+      responses:
+        '302':
+          $ref: '#/components/responses/Redirect'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /oauth2/token:
+    post:
+      operationId: issueToken
+      tags: [oidc]
+      summary: 토큰 발급과 갱신
+      description: |
+        - `authorization_code`: `code`는 한 번만 쓸 수 있고 `code_verifier`가 맞아야 한다.
+        - `refresh_token`: 쓸 때마다 새 refresh 토큰을 준다. 이미 쓴 것이 다시 오면 그 로그인에서 나온 토큰을 모두 끊고 `invalid_grant`를 준다.
+        - `client_credentials`: 서비스끼리 부를 때 쓴다. `scope=internal`만 있고 refresh 토큰은 없다.
+      security:
+        - clientBasic: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: 발급된 토큰
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/OAuthError'
+        '401':
+          $ref: '#/components/responses/OAuthError'
+  /oauth2/revoke:
+    post:
+      operationId: revokeToken
+      tags: [oidc]
+      summary: refresh 토큰 끊기
+      description: 로그아웃할 때 `web`이 부른다. 모르는 토큰이어도 200이다(RFC 7009).
+      security:
+        - clientBasic: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                token_type_hint:
+                  type: string
+                  enum: [refresh_token]
+      responses:
+        '200':
+          description: 끊음
+        '401':
+          $ref: '#/components/responses/OAuthError'
+  /connect/logout:
+    get:
+      operationId: logout
+      tags: [oidc]
+      summary: 발급 서버의 로그인 상태 끝내기
+      parameters:
+        - name: id_token_hint
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: post_logout_redirect_uri
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+        - name: state
+          in: query
+          schema:
+            type: string
+      responses:
+        '302':
+          $ref: '#/components/responses/Redirect'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /api/v1/account:
+    get:
+      operationId: getAccount
+      tags: [account]
+      summary: 내 계정
+      security:
+        - userToken: []
+      responses:
+        '200':
+          description: 로그인한 사용자의 계정
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    clientBasic:
+      type: http
+      scheme: basic
+      description: 등록된 클라이언트(`web`, 각 서비스)의 ID와 비밀값
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`auth`가 발급한 사용자 access 토큰'
+  responses:
+    Redirect:
+      description: 다음 주소로 이동
+      headers:
+        Location:
+          required: true
+          schema:
+            type: string
+    OAuthError:
+      description: OAuth 2.0 표준 오류(RFC 6749 5.2)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OAuthError'
+    Problem:
+      description: 오류
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Provider:
+      type: string
+      enum: [google, kakao, naver]
+    OpenidConfiguration:
+      type: object
+      required:
+        [
+          issuer,
+          authorization_endpoint,
+          token_endpoint,
+          jwks_uri,
+          revocation_endpoint,
+          end_session_endpoint,
+          response_types_supported,
+          code_challenge_methods_supported,
+        ]
+      properties:
+        issuer:
+          type: string
+          format: uri
+        authorization_endpoint:
+          type: string
+          format: uri
+        token_endpoint:
+          type: string
+          format: uri
+        jwks_uri:
+          type: string
+          format: uri
+        revocation_endpoint:
+          type: string
+          format: uri
+        end_session_endpoint:
+          type: string
+          format: uri
+        response_types_supported:
+          type: array
+          items:
+            type: string
+        code_challenge_methods_supported:
+          type: array
+          items:
+            type: string
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [kty, kid, use, alg, n, e]
+            properties:
+              kty:
+                type: string
+                enum: [RSA]
+              kid:
+                type: string
+              use:
+                type: string
+                enum: [sig]
+              alg:
+                type: string
+                enum: [RS256]
+              n:
+                type: string
+              e:
+                type: string
+    SignupForm:
+      type: object
+      required:
+        [terms_agreed, privacy_agreed, over_14, terms_version, csrf_token]
+      properties:
+        terms_agreed:
+          type: string
+          enum: ['true']
+          description: 이용약관 동의
+        privacy_agreed:
+          type: string
+          enum: ['true']
+          description: 개인정보처리방침 동의
+        over_14:
+          type: string
+          enum: ['true']
+          description: 만 14세 이상
+        terms_version:
+          type: string
+          description: 화면에 보여 준 약관의 판. 동의 기록에 남긴다
+        csrf_token:
+          type: string
+    TokenRequest:
+      type: object
+      required: [grant_type]
+      properties:
+        grant_type:
+          type: string
+          enum: [authorization_code, refresh_token, client_credentials]
+        code:
+          type: string
+          description: '`authorization_code`일 때 필수'
+        redirect_uri:
+          type: string
+          format: uri
+          description: '`authorization_code`일 때 필수. 로그인 시작 때와 같아야 한다'
+        code_verifier:
+          type: string
+          minLength: 43
+          maxLength: 128
+          description: '`authorization_code`일 때 필수'
+        refresh_token:
+          type: string
+          description: '`refresh_token`일 때 필수'
+        scope:
+          type: string
+          enum: [internal]
+          description: '`client_credentials`일 때 필수'
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in, scope]
+      properties:
+        access_token:
+          type: string
+          description: |
+            JWT(RS256). 사용자 토큰의 `sub`는 사용자 번호(UUID)이고 `aud`는 `stock-insight-api`다.
+            이메일이나 이름은 넣지 않는다. 서비스 토큰은 `sub`가 서비스 이름이고 `scope`가 `internal`이다.
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          minimum: 1
+          description: 남은 시간(초)
+        refresh_token:
+          type: string
+          description: 사용자 토큰에만 있다
+        id_token:
+          type: string
+          description: '`authorization_code`일 때 있다. 로그인 시작 때의 `nonce`가 들어 있다'
+        scope:
+          type: string
+    OAuthError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum:
+            [
+              invalid_request,
+              invalid_client,
+              invalid_grant,
+              unauthorized_client,
+              unsupported_grant_type,
+              invalid_scope,
+            ]
+        error_description:
+          type: string
+    Account:
+      type: object
+      required: [user_id, provider, email, created_at]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/Provider'
+        email:
+          type: string
+          format: email
+          nullable: true
+          description: 공급자가 주지 않으면 null
+        created_at:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum:
+            [
+              INVALID_REQUEST,
+              SIGNUP_NOT_PENDING,
+              UNAUTHENTICATED,
+              INTERNAL_ERROR,
+            ]
