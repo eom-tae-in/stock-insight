@@ -14,11 +14,13 @@
 ## 검증
 
 ```bash
-./gradlew --no-daemon build   # 컴파일과 테스트. Java 21
+./gradlew --no-daemon build             # 컴파일과 테스트. Java 21
+./gradlew --no-daemon integrationTest   # Docker 필요
 ```
 
 ## 이 서비스에서 지킬 것
 
 - 토큰 검증과 속도 제한만 맡고 업무 규칙을 두지 않는다.
 - `/api/v1/internal/` 주소는 밖에 열지 않는다.
+- 약속서에 공개 주소를 더하면 `application.yml`의 `routes`에도 더한다.
 - 서비스 주소는 설정으로 받는다. Eureka를 쓰지 않는다.

@@ -6,9 +6,6 @@ on:
       service:
         required: true
         type: string
-      tasks:
-        type: string
-        default: build integrationTest
 
 permissions:
   contents: read
@@ -28,4 +25,4 @@ jobs:
           java-version: 21
           cache: gradle
           cache-dependency-path: services/${{ inputs.service }}/*.gradle
-      - run: ./gradlew --no-daemon ${{ inputs.tasks }}
+      - run: ./gradlew --no-daemon build integrationTest

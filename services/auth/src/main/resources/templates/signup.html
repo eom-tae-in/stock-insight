@@ -7,13 +7,14 @@
     <style>
       :root {
         color-scheme: light dark;
-        --background: light-dark(#f5f6f8, #111318);
-        --card: light-dark(#ffffff, #1b1e25);
-        --text: light-dark(#16181d, #f2f3f5);
-        --muted: light-dark(#5c6370, #a5acb8);
-        --border: light-dark(#dfe2e8, #343945);
-        --primary: light-dark(#1f5eff, #7da2ff);
-        --on-primary: light-dark(#ffffff, #10131a);
+        --background: light-dark(#f3f4f6, #0b0d12);
+        --card: light-dark(#ffffff, #12151c);
+        --text: light-dark(#12151c, #e9ecf1);
+        --muted: light-dark(#4a5261, #a7b0bf);
+        --border: light-dark(#dfe2e7, #272d39);
+        --primary: light-dark(#6b3fe8, #7a45f0);
+        --on-primary: #ffffff;
+        --link: light-dark(#5a30d6, #c0a8ff);
       }
       * {
         box-sizing: border-box;
@@ -27,7 +28,10 @@
         background: var(--background);
         color: var(--text);
         font-family:
-          Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR',
+          Pretendard,
+          -apple-system,
+          'Apple SD Gothic Neo',
+          'Noto Sans KR',
           sans-serif;
         line-height: 1.5;
       }
@@ -61,7 +65,7 @@
         accent-color: var(--primary);
       }
       a {
-        color: var(--primary);
+        color: var(--link);
       }
       button {
         width: 100%;
@@ -76,7 +80,7 @@
         cursor: pointer;
       }
       :focus-visible {
-        outline: 2px solid var(--primary);
+        outline: 2px solid var(--link);
         outline-offset: 2px;
       }
     </style>

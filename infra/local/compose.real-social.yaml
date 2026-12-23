@@ -1,0 +1,21 @@
+# 가짜 대신 실제 Google, 카카오, 네이버로 로그인한다. 개발자 앱의 키를 infra/local/.env에 적고 함께 띄운다.
+#   docker compose -f infra/local/compose.yaml -f infra/local/compose.real-social.yaml up --build --wait
+services:
+  auth:
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?infra/local/.env에 적는다}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?infra/local/.env에 적는다}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:?infra/local/.env에 적는다}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:?infra/local/.env에 적는다}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:?infra/local/.env에 적는다}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:?infra/local/.env에 적는다}
+      # 가짜 주소를 지우면 application.yml에 적힌 실제 주소를 쓴다.
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATIONURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKENURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_JWKSETURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_AUTHORIZATIONURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_TOKENURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_JWKSETURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_AUTHORIZATIONURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_TOKENURI: !reset null
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_USERINFOURI: !reset null

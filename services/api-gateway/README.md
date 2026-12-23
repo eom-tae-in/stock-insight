@@ -2,12 +2,17 @@
 
 하나뿐인 API 입구다. 토큰을 검증하고 요청 번호(`X-Correlation-Id`)를 붙여 뒤의 서비스로 넘긴다.
 
-**지금 되는 것:** 토큰이 없는 요청을 401로 막고, 밖에서 넣은 사용자 헤더(`X-User-Id` 등)를 지운다. 서비스로 넘기는 경로는 아직 없다. 옛 전환 코드에서 이어 왔고 Eureka를 뺐다. 로그인 연결과 속도 제한은 3-A에서 만든다.
+- 토큰의 서명, 만료, 발급자, 대상을 확인하고 사용자 토큰만 통과시킨다. 실패하면 401이나 403이다.
+- 약속서의 공개 주소를 맡은 서비스로 넘긴다. `/api/v1/internal/`과 적지 않은 주소는 404다.
+- 사용자마다 모든 서비스를 합쳐 1분에 120번까지 받고, 넘으면 429다. Redis가 멈추면 제한 없이 통과시킨다.
+- 밖에서 넣은 사용자 헤더(`X-User-Id` 등)를 지운다. 서비스가 멈춰 있으면 503이다.
+
+새 공개 주소를 약속서에 더하면 `application.yml`의 `routes`에도 더한다. 빠뜨리면 검사가 실패한다.
 
 ## 다른 서비스와의 관계
 
 - 부르는 곳: `web`
-- 부르는 대상: `analysis`, `market-data`, `trend-data`, `insight`. 공개키는 `auth`에서 받는다
+- 부르는 대상: `auth`(내 계정), `analysis`, `market-data`, `trend-data`, `insight`. 공개키는 `auth`에서 받는다
 - 이벤트: 없음
 
 ## 실행과 검사
@@ -15,9 +20,17 @@
 Java 21이 필요하다.
 
 ```bash
-./gradlew --no-daemon build
-OIDC_ISSUER=<발급자 주소> OIDC_JWKS_URI=<공개키 주소> java -jar build/libs/app.jar
+./gradlew --no-daemon build             # 컴파일, 토큰과 경로 검사
+./gradlew --no-daemon integrationTest   # Redis로 요청 수 제한 확인. Docker 필요
 ```
+
+| 환경 변수                                                                      | 내용                                                |
+| ------------------------------------------------------------------------------ | --------------------------------------------------- |
+| `OIDC_ISSUER`                                                                  | 토큰의 발급자. `auth`의 `AUTH_ISSUER`와 같아야 한다 |
+| `OIDC_JWKS_URI`                                                                | 공개키 주소. `auth`의 `/oauth2/jwks`                |
+| `REDIS_URL`                                                                    | 요청 수를 세는 Redis                                |
+| `AUTH_URL`, `ANALYSIS_URL`, `MARKET_DATA_URL`, `TREND_DATA_URL`, `INSIGHT_URL` | 서비스 주소                                         |
+| `REQUESTS_PER_MINUTE`                                                          | 사용자마다 1분에 받을 요청 수. 기본 120             |
 
 ## 기술
 
