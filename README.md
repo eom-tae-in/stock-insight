@@ -150,6 +150,9 @@ npm run dev
 Python 수집 함수까지 동작시키려면 Vercel 함수 런타임이 별도로 필요합니다.
 Python 의존성은 루트의 `requirements.txt`를 사용합니다.
 
+Vercel 자동 배포는 `develop`과 `prod`에서만 켜져 있습니다(`vercel.json`).
+작업 브랜치의 미리보기는 Preview 환경의 Supabase 값을 채울 때까지 꺼 둡니다.
+
 </details>
 
 <details>
