@@ -1,6 +1,6 @@
 # Local MSA runtime (in development)
 
-> **대체됨 (2026-12-23).** Keycloak과 Eureka를 쓰는 옛 로컬 환경이다. 새 로컬 환경은 `platform` 저장소에 만든다([ADR-0017](../../docs/adr/0017-hosting.md)).
+> **대체됨 (2026-12-23).** Keycloak과 Eureka를 쓰는 옛 로컬 환경이다. 새 로컬 환경이 로드맵 2단계에서 이 폴더를 대신한다([ADR-0024](../../docs/adr/0024-monorepo.md)).
 
 This is a local fixture environment, not a production deployment. It does not
 use Supabase or Vercel. The existing Next web has not yet switched to this API.

@@ -1,7 +1,8 @@
 # 아키텍처 개요
 
 - 작성: 2026-12-23. 새 구조의 전체 그림이다. 결정 이유는 [ADR](../adr/README.md)에 있다.
-- **아직 만들지 않은 구조다.** 이 저장소의 `services/`, `infra/`, `api/`는 옛 구조의 코드이며 [TRD](../TRD.md)와 [전환 기록](./MIGRATION_STATUS.md)에 설명이 있다.
+- 서비스 7개는 저장소 하나의 `services/`에 두고 따로 빌드하고 배포한다. 폴더와 경계 검사는 [ADR-0024](../adr/0024-monorepo.md)에 있다.
+- **아직 만들지 않은 구조다.** 지금 있는 `services/`, `infra/`, `api/`는 옛 구조의 코드이며 [TRD](../TRD.md)와 [전환 기록](./MIGRATION_STATUS.md)에 설명이 있다.
 
 ## 1. 요청이 지나가는 길
 
