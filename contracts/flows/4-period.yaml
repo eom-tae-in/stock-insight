@@ -1,0 +1,202 @@
+name: 기간 입력
+summary: 상세 화면에서 기간을 직접 입력하고, 일 보기로 바꾸고, 근거 보기의 분석 기간도 바꾼다.
+after: 2-save-card
+inputs:
+  typed_start: '20250301'
+  typed_end: '20251231'
+  today: '2026-12-22'
+steps:
+  - call: market-data.getPriceSeries
+    from: web
+    token: ${access_token}
+    note: 5년치를 한 번에 받는다. 기간을 바꿀 때는 서버를 다시 부르지 않는다
+    query: { keys: ['${stock_key}'], interval: week }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${stock_key}
+            name: 엔비디아
+            currency: USD
+            interval: week
+            state: READY
+            updated_at: '2026-12-22T01:01:30Z'
+            range: { start: '2020-06-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2025-02-24',
+                  open: 136.5,
+                  high: 138.6,
+                  low: 116.4,
+                  close: 124.92,
+                  volume: 1700000000,
+                  traded_close: 124.92,
+                  average: 134.72,
+                  yoy_percent: 132.1,
+                  gap_percent: -7.27,
+                }
+              - {
+                  date: '2025-03-03',
+                  open: 123.5,
+                  high: 123.7,
+                  low: 107.6,
+                  close: 112.69,
+                  volume: 1800000000,
+                  traded_close: 112.69,
+                  average: 132.4,
+                  yoy_percent: 116.8,
+                  gap_percent: -14.89,
+                }
+              - {
+                  date: '2025-12-29',
+                  open: 187.7,
+                  high: 188.9,
+                  low: 185.5,
+                  close: 186.5,
+                  volume: 700000000,
+                  traded_close: 186.5,
+                  average: 185.02,
+                  yoy_percent: 34.6,
+                  gap_percent: 0.8,
+                }
+            missing: []
+            splits: [{ date: '2024-06-10', from: 1, to: 10 }]
+  - client: web이 입력을 확인한다. 8자리인지, 있는 날짜인지, 오늘부터 5년 안인지, 순서가 맞는지, 1주 이상인지를 화면 명세의 순서대로 본다
+    uses: [typed_start, typed_end, today]
+    makes: { from: '2025-03-01', to: '2025-12-31' }
+  - client: 받아 둔 points 가운데 입력한 기간과 겹치는 주만 보여 준다. 2025-02-24 주는 3월 1~2일을 담고 있어 들어간다
+    uses: [from, to]
+  - call: market-data.getPriceSeries
+    from: web
+    token: ${access_token}
+    note: 일 보기로 바꾸면 일 단위 5년치를 한 번 더 받는다
+    query: { keys: ['${stock_key}'], interval: day }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${stock_key}
+            name: 엔비디아
+            currency: USD
+            interval: day
+            state: READY
+            updated_at: '2026-12-22T01:01:30Z'
+            range: { start: '2020-06-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2025-03-03',
+                  open: 123.51,
+                  high: 123.7,
+                  low: 112.28,
+                  close: 114.06,
+                  volume: 411000000,
+                  traded_close: 114.06,
+                  average: 125.12,
+                  yoy_percent: null,
+                  gap_percent: null,
+                }
+            missing: [{ start: '2025-07-08', end: '2025-07-08' }]
+            splits: [{ date: '2024-06-10', from: 1, to: 10 }]
+  - call: trend-data.getInterestSeries
+    from: web
+    token: ${access_token}
+    query: { keys: ['${interest_key}'], interval: day }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${interest_key}
+            provider: NAVER
+            keyword: 반도체
+            interval: day
+            resolution: day
+            state: READY
+            updated_at: '2026-12-22T01:00:05Z'
+            revision: 1
+            range: { start: '2021-12-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2025-03-03',
+                  covers: { start: '2025-03-03', end: '2025-03-03' },
+                  value: 61.4,
+                  average: 58.92,
+                  yoy_percent: null,
+                }
+            missing: []
+  - call: insight.getRelationEvidence
+    from: web
+    token: ${access_token}
+    note: 근거 보기의 분석 기간은 서버가 다시 계산한다
+    query:
+      {
+        interest_series_key: '${interest_key}',
+        stock_series_key: '${stock_key}',
+        from: '${from}',
+        to: '${to}',
+      }
+    expect:
+      status: 200
+      body:
+        pair:
+          {
+            interest_series_key: '${interest_key}',
+            stock_series_key: '${stock_key}',
+          }
+        relation:
+          verdict: NONE
+          direction: null
+          lag_weeks: 1
+          correlation: 0.12
+          period: { from: '${from}', to: '${to}' }
+          calculated_at: '2026-12-22T02:00:00Z'
+        return_basis: EXCESS
+        sample_weeks: 41.5
+        confidence: LOW
+        criteria:
+          {
+            clear_correlation: 0.4,
+            moderate_correlation: 0.2,
+            false_discovery_rate: 0.1,
+            minimum_period_days: 183,
+          }
+        lags:
+          - { lag_weeks: 0, correlation: 0.05 }
+          - { lag_weeks: 1, correlation: 0.12 }
+        surge:
+          {
+            count: 4,
+            enough: false,
+            average_return_percent: 1.2,
+            win_rate_percent: 50,
+          }
+        trend:
+          {
+            correlation: 0.44,
+            period: { from: '2021-12-22', to: '2026-12-21' },
+          }
+        cycle: { match_percent: 63.1, interest_phase: UP, price_phase: UP }
+branches:
+  - name: 근거 보기의 기간이 너무 짧다
+    steps:
+      - client: 사용자가 분석 기간을 세 달로 바꾼다
+        makes: { short_from: '2026-09-22' }
+      - call: insight.getRelationEvidence
+        from: web
+        token: ${access_token}
+        query:
+          {
+            interest_series_key: '${interest_key}',
+            stock_series_key: '${stock_key}',
+            from: '${short_from}',
+            to: '${today}',
+          }
+        expect:
+          status: 400
+          body:
+            {
+              type: about:blank,
+              title: Bad Request,
+              status: 400,
+              code: PERIOD_TOO_SHORT,
+              minimum_period_days: 183,
+            }

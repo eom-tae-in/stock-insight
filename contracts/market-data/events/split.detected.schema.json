@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market-data/events/split.detected.schema.json",
+  "title": "split.detected",
+  "description": "분할 기록이 생기거나 취소되어 그 종목의 화면용 가격을 다시 만들었다.",
+  "type": "object",
+  "required": ["event_id", "type", "version", "occurred_at", "data"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "받는 쪽이 inbox에서 중복을 거르는 값"
+    },
+    "type": {
+      "const": "split.detected"
+    },
+    "version": {
+      "const": 1,
+      "description": "봉투와 data의 모양. 호환이 깨질 때만 올린다"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "split_id",
+        "series_key",
+        "date",
+        "from",
+        "to",
+        "state",
+        "revision"
+      ],
+      "properties": {
+        "split_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "series_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "새 가격으로 거래를 시작한 날"
+        },
+        "from": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "to": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "state": {
+          "enum": ["APPLIED", "CANCELLED"]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "event_id": "0193f0a0-0000-7000-8000-000000000004",
+      "type": "split.detected",
+      "version": 1,
+      "occurred_at": "2026-12-22T01:00:00Z",
+      "data": {
+        "split_id": "0193f0c0-0000-7000-8000-000000000001",
+        "series_key": "US|NVDA",
+        "date": "2024-06-10",
+        "from": 1,
+        "to": 10,
+        "state": "APPLIED",
+        "revision": 813
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "analysis/events/subscription.changed.schema.json",
+  "title": "subscription.changed",
+  "description": "카드가 저장되거나 상대가 붙거나 지워졌다. 시계열마다 하나씩 낸다. 사용자 번호는 넣지 않는다.",
+  "type": "object",
+  "required": ["event_id", "type", "version", "occurred_at", "data"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "받는 쪽이 inbox에서 중복을 거르는 값"
+    },
+    "type": {
+      "const": "subscription.changed"
+    },
+    "version": {
+      "const": 1,
+      "description": "봉투와 data의 모양. 호환이 깨질 때만 올린다"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": ["subscription_id", "series_key", "state", "version"],
+      "properties": {
+        "subscription_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "카드 번호. 다시 쓰지 않는다. 쌍 카드는 두 시계열이 같은 번호를 쓴다"
+        },
+        "series_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "state": {
+          "enum": ["ACTIVE", "INACTIVE"]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "카드가 바뀔 때마다 는다. 받는 쪽은 (subscription_id, series_key)마다 저장된 것보다 높은 버전만 반영한다"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "event_id": "0193f0a0-0000-7000-8000-000000000001",
+      "type": "subscription.changed",
+      "version": 1,
+      "occurred_at": "2026-12-22T01:00:00Z",
+      "data": {
+        "subscription_id": "0193f0b0-0000-7000-8000-000000000001",
+        "series_key": "US|NVDA",
+        "state": "ACTIVE",
+        "version": 1
+      }
+    }
+  ]
+}

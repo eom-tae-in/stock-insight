@@ -1,0 +1,409 @@
+name: 카드 저장
+summary: 처음 보는 키워드 "반도체"를 조회하고, 엔비디아를 상대로 골라 저장한다. 둘 다 아직 수집한 적이 없다.
+after: 1-login
+inputs:
+  keyword_text: ' 반도체 ' # 사용자가 친 글자
+  stock_text: 엔비디아
+steps:
+  - call: trend-data.resolveInterestKey
+    from: web
+    token: ${access_token}
+    query: { provider: NAVER, keyword: '${keyword_text}' }
+    expect:
+      status: 200
+      body:
+        series_key: naver|반도체|device=all|gender=all|age=all
+        provider: NAVER
+        keyword: 반도체
+        state: NOT_COLLECTED
+    save: { interest_key: /series_key, keyword_label: /keyword }
+  - call: analysis.requestCollection
+    from: web
+    token: ${access_token}
+    note: 상태가 NOT_COLLECTED라서 저장 전 조회를 위해 수집을 부탁한다
+    body: { series_key: '${interest_key}', purpose: SAVE }
+    expect:
+      status: 202
+      body:
+        series_key: ${interest_key}
+        charged: true
+        quota: { limit: 10, remaining: 9, resets_at: '2026-12-22T15:00:00Z' }
+  - call: auth.issueToken
+    from: analysis
+    credentials: analysis
+    body: { grant_type: client_credentials, scope: internal }
+    expect:
+      status: 200
+      headers: { Cache-Control: no-store }
+      body:
+        {
+          access_token: eyJhbGciOiJSUzI1NiJ9.analysis.sig,
+          token_type: Bearer,
+          expires_in: 600,
+          scope: internal,
+        }
+    save: { analysis_token: /access_token }
+  - call: trend-data.listInterestKeys
+    from: analysis
+    token: ${analysis_token}
+    note: 키가 맞는지와 이미 수집했는지를 먼저 확인한다. 이미 있으면 횟수를 쓰지 않는다
+    query: { keys: ['${interest_key}'] }
+    expect:
+      status: 200
+      body:
+        items:
+          [
+            {
+              series_key: '${interest_key}',
+              provider: NAVER,
+              keyword: 반도체,
+              state: NOT_COLLECTED,
+            },
+          ]
+  - call: trend-data.startCollection
+    from: analysis
+    token: ${analysis_token}
+    note: 앞 단계의 202를 주기 전에 analysis가 부른다. 사용자 번호는 보내지 않는다
+    body: { series_keys: ['${interest_key}'], purpose: USER_REQUEST }
+    expect:
+      status: 202
+      body:
+        {
+          items:
+            [{ series_key: '${interest_key}', state: QUEUED, created: true }],
+        }
+  - call: trend-data.getInterestSeries
+    from: web
+    token: ${access_token}
+    note: 끝날 때까지 몇 초마다 다시 부른다
+    query: { keys: ['${interest_key}'], interval: week }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${interest_key}
+            provider: NAVER
+            keyword: 반도체
+            interval: week
+            resolution: week
+            state: COLLECTING
+            updated_at: null
+            revision: null
+            range: { start: null, end: null }
+            points: []
+            missing: []
+  - event: trend-data/interest.updated
+    to: [insight]
+    data:
+      { series_key: '${interest_key}', revision: 1, data_through: '2026-12-21' }
+  - call: trend-data.getInterestSeries
+    from: web
+    token: ${access_token}
+    query: { keys: ['${interest_key}'], interval: week }
+    expect:
+      status: 200
+      body:
+        series:
+          - series_key: ${interest_key}
+            provider: NAVER
+            keyword: 반도체
+            interval: week
+            resolution: week
+            state: READY
+            updated_at: '2026-12-22T01:00:05Z'
+            revision: 1
+            range: { start: '2021-12-22', end: '2026-12-21' }
+            points:
+              - {
+                  date: '2021-12-27',
+                  covers: { start: '2021-12-27', end: '2022-01-02' },
+                  value: 41.2,
+                  average: null,
+                  yoy_percent: null,
+                }
+              - {
+                  date: '2026-12-14',
+                  covers: { start: '2026-12-14', end: '2026-12-20' },
+                  value: 88.31,
+                  average: 80.02,
+                  yoy_percent: 24.5,
+                }
+            missing: []
+  - client: 저장 전 조회 화면에 차트를 그리고, 사용자가 상대를 검색한다
+  - call: market-data.searchStocks
+    from: web
+    token: ${access_token}
+    query: { q: '${stock_text}' }
+    expect:
+      status: 200
+      body:
+        items:
+          - series_key: US|NVDA
+            ticker: NVDA
+            name: 엔비디아
+            country: US
+            market: NASDAQ
+            product_type: STOCK
+            leveraged: false
+            market_cap: 4400000000000
+            average_trading_value: 31000000000
+    save: { stock_key: /items/0/series_key }
+  - call: analysis.createCard
+    from: web
+    token: ${access_token}
+    body:
+      collection: KEYWORDS
+      interest_series_key: ${interest_key}
+      stock_series_key: ${stock_key}
+      keyword_label: ${keyword_label}
+    expect:
+      status: 201
+      body:
+        card_id: 0193f0b0-0000-7000-8000-000000000001
+        collection: KEYWORDS
+        keyword:
+          { series_key: '${interest_key}', label: 반도체, provider: NAVER }
+        stock:
+          {
+            series_key: '${stock_key}',
+            name: 엔비디아,
+            ticker: NVDA,
+            market: NASDAQ,
+          }
+        created_at: '2026-12-22T01:01:00Z'
+    save: { card_id: /card_id }
+  - call: market-data.listStocks
+    from: analysis
+    token: ${analysis_token}
+    note: 앞 단계의 201을 주기 전에 analysis가 종목 이름을 확인한다
+    query: { keys: ['${stock_key}'] }
+    expect:
+      status: 200
+      body:
+        items:
+          - series_key: ${stock_key}
+            ticker: NVDA
+            name: 엔비디아
+            country: US
+            market: NASDAQ
+            product_type: STOCK
+            leveraged: false
+            market_cap: 4400000000000
+            average_trading_value: 31000000000
+        next_cursor: null
+  - event: analysis/subscription.changed
+    to: [trend-data]
+    data:
+      {
+        subscription_id: '${card_id}',
+        series_key: '${interest_key}',
+        state: ACTIVE,
+        version: 1,
+      }
+  - event: analysis/subscription.changed
+    to: [market-data]
+    data:
+      {
+        subscription_id: '${card_id}',
+        series_key: '${stock_key}',
+        state: ACTIVE,
+        version: 1,
+      }
+  - client: 엔비디아 주가가 아직 없으므로 web이 바로 수집을 부탁한다
+  - call: analysis.requestCollection
+    from: web
+    token: ${access_token}
+    body: { series_key: '${stock_key}', purpose: SAVE }
+    expect:
+      status: 202
+      body:
+        series_key: ${stock_key}
+        charged: true
+        quota: { limit: 10, remaining: 8, resets_at: '2026-12-22T15:00:00Z' }
+  - call: market-data.startCollection
+    from: analysis
+    token: ${analysis_token}
+    body: { series_keys: ['${stock_key}'], purpose: USER_REQUEST }
+    expect:
+      status: 202
+      body:
+        {
+          items: [{ series_key: '${stock_key}', state: QUEUED, created: true }],
+        }
+  - event: market-data/prices.updated
+    to: [insight]
+    data:
+      {
+        market: US,
+        all_series: false,
+        series_keys: ['${stock_key}'],
+        data_through: '2026-12-21',
+        revision: 812,
+      }
+  - call: analysis.listCards
+    from: web
+    token: ${access_token}
+    query: { collection: KEYWORDS }
+    expect:
+      status: 200
+      body:
+        items:
+          - card_id: ${card_id}
+            collection: KEYWORDS
+            keyword:
+              { series_key: '${interest_key}', label: 반도체, provider: NAVER }
+            stock:
+              {
+                series_key: '${stock_key}',
+                name: 엔비디아,
+                ticker: NVDA,
+                market: NASDAQ,
+              }
+            created_at: '2026-12-22T01:01:00Z'
+        next_cursor: null
+  - call: insight.lookupRelations
+    from: web
+    token: ${access_token}
+    note: PENDING이면 카드에 "계산 중"을 보여 주고 잠시 뒤 다시 부른다
+    body:
+      {
+        pairs:
+          [
+            {
+              interest_series_key: '${interest_key}',
+              stock_series_key: '${stock_key}',
+            },
+          ],
+      }
+    expect:
+      status: 200
+      body:
+        items:
+          - pair:
+              {
+                interest_series_key: '${interest_key}',
+                stock_series_key: '${stock_key}',
+              }
+            state: READY
+            relation:
+              verdict: MODERATE
+              direction: SAME
+              lag_weeks: 2
+              correlation: 0.31
+              period: { from: '2025-12-22', to: '2026-12-21' }
+              calculated_at: '2026-12-22T01:02:10Z'
+  - client: web이 "관심도가 오르면 2주 뒤 주가도 올랐어요 · 보통"을 만들고 관계가 높은 순으로 정렬한다
+branches:
+  - name: 같은 카드를 또 저장한다
+    steps:
+      - call: analysis.createCard
+        from: web
+        token: ${access_token}
+        body:
+          collection: KEYWORDS
+          interest_series_key: ${interest_key}
+          stock_series_key: ${stock_key}
+          keyword_label: ${keyword_label}
+        expect:
+          status: 409
+          body:
+            {
+              type: about:blank,
+              title: Conflict,
+              status: 409,
+              code: CARD_ALREADY_EXISTS,
+              card_id: '${card_id}',
+            }
+  - name: 상대 없이 저장하고 나중에 붙인다
+    steps:
+      - call: analysis.createCard
+        from: web
+        token: ${access_token}
+        body: { collection: STOCKS, stock_series_key: '${stock_key}' }
+        expect:
+          status: 201
+          body:
+            card_id: 0193f0b0-0000-7000-8000-000000000002
+            collection: STOCKS
+            stock:
+              {
+                series_key: '${stock_key}',
+                name: 엔비디아,
+                ticker: NVDA,
+                market: NASDAQ,
+              }
+            created_at: '2026-12-22T01:05:00Z'
+        save: { single_card_id: /card_id }
+      - call: analysis.attachCounterpart
+        from: web
+        token: ${access_token}
+        path: { card_id: '${single_card_id}' }
+        body:
+          {
+            counterpart_series_key: '${interest_key}',
+            keyword_label: '${keyword_label}',
+          }
+        expect:
+          status: 200
+          body:
+            card_id: ${single_card_id}
+            collection: STOCKS
+            keyword:
+              { series_key: '${interest_key}', label: 반도체, provider: NAVER }
+            stock:
+              {
+                series_key: '${stock_key}',
+                name: 엔비디아,
+                ticker: NVDA,
+                market: NASDAQ,
+              }
+            created_at: '2026-12-22T01:05:00Z'
+      - event: analysis/subscription.changed
+        to: [trend-data]
+        data:
+          {
+            subscription_id: '${single_card_id}',
+            series_key: '${interest_key}',
+            state: ACTIVE,
+            version: 2,
+          }
+  - name: 카드를 지운다
+    steps:
+      - call: analysis.deleteCard
+        from: web
+        token: ${access_token}
+        path: { card_id: '${card_id}' }
+        expect: { status: 204 }
+      - event: analysis/subscription.changed
+        to: [trend-data]
+        data:
+          {
+            subscription_id: '${card_id}',
+            series_key: '${interest_key}',
+            state: INACTIVE,
+            version: 2,
+          }
+      - event: analysis/subscription.changed
+        to: [market-data]
+        data:
+          {
+            subscription_id: '${card_id}',
+            series_key: '${stock_key}',
+            state: INACTIVE,
+            version: 2,
+          }
+  - name: 오늘 수집 횟수를 다 썼다
+    steps:
+      - call: analysis.requestCollection
+        from: web
+        token: ${access_token}
+        body: { series_key: '${stock_key}', purpose: SAVE }
+        expect:
+          status: 429
+          body:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            code: DAILY_LIMIT_EXCEEDED
+            quota:
+              { limit: 10, remaining: 0, resets_at: '2026-12-22T15:00:00Z' }

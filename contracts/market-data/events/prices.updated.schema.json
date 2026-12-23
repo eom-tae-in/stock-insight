@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market-data/events/prices.updated.schema.json",
+  "title": "prices.updated",
+  "description": "주가나 지수 수집이 한 번 끝났다. 수집 1회에 1건이다.",
+  "type": "object",
+  "required": ["event_id", "type", "version", "occurred_at", "data"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "받는 쪽이 inbox에서 중복을 거르는 값"
+    },
+    "type": {
+      "const": "prices.updated"
+    },
+    "version": {
+      "const": 1,
+      "description": "봉투와 data의 모양. 호환이 깨질 때만 올린다"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "market",
+        "all_series",
+        "series_keys",
+        "data_through",
+        "revision"
+      ],
+      "properties": {
+        "market": {
+          "enum": ["KR", "US", "INDEX"]
+        },
+        "all_series": {
+          "type": "boolean",
+          "description": "true면 그 시장 전부가 바뀌었고 series_keys는 비어 있다"
+        },
+        "series_keys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "data_through": {
+          "type": "string",
+          "format": "date",
+          "description": "이번에 들어온 마지막 거래일"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "화면용 가격의 판. 받는 쪽은 이미 반영한 판보다 낮으면 무시한다"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "event_id": "0193f0a0-0000-7000-8000-000000000003",
+      "type": "prices.updated",
+      "version": 1,
+      "occurred_at": "2026-12-22T01:00:00Z",
+      "data": {
+        "market": "US",
+        "all_series": false,
+        "series_keys": ["US|NVDA"],
+        "data_through": "2026-12-21",
+        "revision": 812
+      }
+    }
+  ]
+}
