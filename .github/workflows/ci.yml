@@ -142,7 +142,15 @@ jobs:
           source: .
           files: infra/local/compose.yaml
           load: true
+          # bake는 compose와 달리 상대 경로를 저장소 맨 위에서 찾으므로 다시 적는다.
           set: |
+            web.context=services/web
+            api-gateway.context=services/api-gateway
+            auth.context=services/auth
+            analysis.context=services/analysis
+            market-data.context=services/market-data
+            trend-data.context=services/trend-data
+            insight.context=services/insight
             web.cache-from=type=gha,scope=web
             api-gateway.cache-from=type=gha,scope=api-gateway
             auth.cache-from=type=gha,scope=auth
