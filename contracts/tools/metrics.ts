@@ -1,11 +1,14 @@
 /**
  * 정답 데이터를 만드는 기준 계산.
  *
- * 평균, 전년 대비, 괴리의 식은 옛 구현(src/lib)을 그대로 불러 쓴다.
+ * 평균, 전년 대비, 괴리의 식은 옛 구현의 사본(legacy-metrics.ts)을 쓴다.
  * 여기서 새로 정하는 것은 주와 달을 묶는 방법과 빈 값 규칙(ADR-0009, ADR-0023)뿐이다.
  */
-import { calculateMA13, calculateTrendsYoY } from '@/lib/indicators'
-import { percentageChange } from '@/lib/insights/stock'
+import {
+  calculateMA13,
+  calculateTrendsYoY,
+  percentageChange,
+} from './legacy-metrics'
 
 export interface DailyPrice {
   date: string
@@ -61,8 +64,7 @@ function movingAverage(values: (number | null)[], size: number) {
     const window = values.slice(Math.max(0, index - size + 1), index + 1)
     if (window.length < size || window.includes(null)) return null
     const numbers = window as number[]
-    if (size === 13)
-      return calculateMA13(numbers.map(close => ({ date: '', close })))[12]
+    if (size === 13) return calculateMA13(numbers.map(close => ({ close })))[12]
     return round2(numbers.reduce((sum, value) => sum + value, 0) / size)
   })
 }
@@ -73,7 +75,7 @@ function yearOverYear(current: number | null, past: number | null | undefined) {
   const slots: (number | null)[] = Array.from({ length: 65 }, () => null)
   slots[12] = past
   slots[64] = current
-  return calculateTrendsYoY([], slots)
+  return calculateTrendsYoY(slots)
 }
 
 function group(unit: Unit, dates: string[]) {

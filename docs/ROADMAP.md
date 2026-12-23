@@ -11,7 +11,8 @@
 | 1-A 기존 작업 정리       | 끝남 ([#74](https://github.com/eom-tae-in/stock-insight/pull/74), 옛 브랜치 33개는 archive 태그로 보관)  |
 | 1-B 결정 문서 확정       | 끝남 ([#76](https://github.com/eom-tae-in/stock-insight/pull/76))                                        |
 | 1-C 약속서와 정답 데이터 | 끝남 ([#80](https://github.com/eom-tae-in/stock-insight/pull/80))                                        |
-| 2단계부터                | 시작 전. 2-A부터 바로 시작할 수 있음. 조직과 새 저장소는 만들지 않음([ADR-0024](./adr/0024-monorepo.md)) |
+| 2-A 폴더 재구성          | 끝남 ([#86](https://github.com/eom-tae-in/stock-insight/issues/86)). 기본 브랜치는 `dev`                 |
+| 2-B부터                  | 시작 전. 2-B부터 바로 시작할 수 있음. 조직과 새 저장소는 만들지 않음([ADR-0024](./adr/0024-monorepo.md)) |
 
 ## 단계
 
@@ -68,11 +69,9 @@
 
 본인 계정이나 결제가 필요한 일이다. 없어도 가짜 응답으로 개발은 먼저 할 수 있다.
 
-| 언제까지                 | 준비할 것                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| 2-A에서 폴더를 옮기기 전 | PC에만 있는 작업 올리기                                                          |
-| 2-A 도중                 | Vercel 데모를 새 코드로 계속 배포하려면 Root Directory를 `services/web`으로 변경 |
-| 3단계 후반               | Google·카카오·네이버 앱 등록, 공공데이터포털 신청, NAVER API HUB와 SerpApi 키    |
-| 4-B 후반                 | LLM API 키와 월 지출 한도                                                        |
-| 5-C 도중                 | Oracle Cloud 가입, 배포 버전 PR용 GitHub App 만들기                              |
-| 6단계 시작 전            | 도메인 구매와 DNS 승인, Grafana Cloud, Discord 웹훅, Cloudflare R2, 메일 업체    |
+| 언제까지      | 준비할 것                                                                     |
+| ------------- | ----------------------------------------------------------------------------- |
+| 3단계 후반    | Google·카카오·네이버 앱 등록, 공공데이터포털 신청, NAVER API HUB와 SerpApi 키 |
+| 4-B 후반      | LLM API 키와 월 지출 한도                                                     |
+| 5-C 도중      | Oracle Cloud 가입, 배포 버전 PR용 GitHub App 만들기                           |
+| 6단계 시작 전 | 도메인 구매와 DNS 승인, Grafana Cloud, Discord 웹훅, Cloudflare R2, 메일 업체 |

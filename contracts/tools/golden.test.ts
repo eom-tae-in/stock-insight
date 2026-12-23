@@ -3,12 +3,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { calculateWeeklyYoY } from '@/lib/calculations'
-import { calculateMA13 } from '@/lib/indicators'
 import { goldenCases, serialize } from './golden-cases'
+import { calculateMA13, calculateWeeklyYoY } from './legacy-metrics'
 import { googleMetrics, naverMetrics, priceMetrics } from './metrics'
 
-const root = path.resolve(__dirname, '..')
+const root = path.resolve(import.meta.dirname, '..')
 const cases = goldenCases()
 
 function expectedOf<T>(name: string) {
