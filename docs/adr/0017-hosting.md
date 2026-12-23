@@ -10,7 +10,7 @@
 ## 결정
 
 - Oracle Cloud 서울 리전의 Always Free Ampere A1(합계 2 OCPU, 12GB)을 1 OCPU, 6GB 두 대로 나눠 k3s를 구성한다.
-- 서버, 네트워크, DNS는 OpenTofu로 만든다. 상태 파일은 암호화해 공개 저장소가 아닌 객체 저장소에 둔다.
+- 서버, 네트워크, DNS는 OpenTofu로 만든다. 상태 파일은 암호화해 공개된 이 저장소가 아닌 객체 저장소에 둔다.
 - 도메인은 .com을 Cloudflare Registrar에서 사고 DNS와 TLS도 Cloudflare를 쓴다.
 - 환경은 로컬과 운영 둘이다. 개발은 Docker Compose, 배포 설정 확인은 k3d로 한다. 스테이징과 개발 서버는 두지 않는다.
 

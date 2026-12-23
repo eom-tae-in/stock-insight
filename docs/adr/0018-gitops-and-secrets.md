@@ -1,6 +1,6 @@
 # ADR-0018. 배포는 Argo CD가 하고 비밀값은 봉인해서 올린다
 
-- 상태: 확정
+- 상태: 확정 (저장소와 관련된 부분은 2026-12-23 [ADR-0024](./0024-monorepo.md)에 맞춰 고침)
 - 결정: 2026-10-14, 사용자 확정
 
 ## 배경
@@ -10,7 +10,7 @@
 ## 결정
 
 - 우리 서비스는 Kustomize(`base/`, `overlays/`), RabbitMQ 같은 외부 구성요소는 Helm으로 정의한다.
-- Argo CD가 `platform`을 읽어 클러스터를 맞춘다. kubectl은 확인할 때만 쓴다.
+- Argo CD가 `prod` 브랜치의 `deploy/`를 읽어 클러스터를 맞춘다. kubectl은 확인할 때만 쓴다.
 - 운영 비밀값은 Sealed Secrets로 잠근 파일만 올린다. 여는 열쇠는 클러스터와 Git 밖에 백업하고, 열쇠가 새로 생길 때마다 다시 백업한다.
 - CI 비밀값은 GitHub Secrets, 로컬은 커밋하지 않는 `.env`에 둔다.
 

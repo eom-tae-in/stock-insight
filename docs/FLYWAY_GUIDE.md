@@ -2,7 +2,7 @@
 
 - 작성: 2026-10-14
 - 대상 서비스: auth, analysis (Java) / market-data, trend-data, insight (Go)
-- 결정: [ADR-0016](./adr/0016-database-access-and-migrations.md). `platform` 저장소가 생기면 그 문서 폴더로 옮깁니다.
+- 결정: [ADR-0016](./adr/0016-database-access-and-migrations.md).
 
 **한 줄 요약:** DB 구조를 바꿀 때마다 번호 붙은 SQL 파일을 하나씩 쌓습니다. Flyway는 DB마다 "어디까지 적용했는지" 기록해 두었다가, 아직 안 된 파일만 순서대로 적용합니다.
 
@@ -38,10 +38,10 @@
 - `V3_add_memo.sql`처럼 밑줄이 하나면 규칙 위반입니다. Flyway는 기본 설정에서 이런 파일을 오류 없이 건너뛰기 때문에, 우리는 이름이 틀리면 오류로 멈추게 설정합니다(8절).
 - 번호는 서비스마다 따로 셉니다. 서비스마다 DB가 따로라서 analysis의 V3와 market-data의 V3는 서로 상관없습니다.
 
-| 서비스 (저장소)                             | 파일 위치                                                  |
-| ------------------------------------------- | ---------------------------------------------------------- |
-| Java (`auth`, `analysis`)                   | `src/main/resources/db/migration/` (Spring Boot 기본 위치) |
-| Go (`market-data`, `trend-data`, `insight`) | `migrations/`                                              |
+| 서비스                                      | 파일 위치                                                                  |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| Java (`auth`, `analysis`)                   | `services/<이름>/src/main/resources/db/migration/` (Spring Boot 기본 위치) |
+| Go (`market-data`, `trend-data`, `insight`) | `services/<이름>/migrations/`                                              |
 
 ## 4. 파일 하나에 넣는 것
 
@@ -104,7 +104,7 @@ FLYWAY_CLEAN_DISABLED=true
 **CI**
 
 - 빈 DB에 V1부터 전부 적용하는 통합 테스트 (Testcontainers)
-- 기본 브랜치(`dev`)에 있는 `V*.sql`이 수정·삭제·이름 변경되면 실패 (저장소마다)
+- 기본 브랜치(`dev`)에 있는 `V*.sql`이 수정·삭제·이름 변경되면 실패
 
 ## 출처
 
