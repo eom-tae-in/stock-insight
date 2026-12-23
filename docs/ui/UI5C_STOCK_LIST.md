@@ -1,5 +1,7 @@
 # UI-5c 관심 종목 목록 구현과 검증
 
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+
 이슈: https://github.com/eom-tae-in/stock-insight/issues/42
 브랜치: `feat/42/stock-list-design`
 PR: https://github.com/eom-tae-in/stock-insight/pull/43

@@ -1,5 +1,7 @@
 # StockInsight TRD
 
+> **대체됨 (2026-12-23).** 이 문서는 **옛 앱(Next.js + Supabase + Vercel)의 현재 코드**를 설명한다. 새 구조의 기준은 [아키텍처 개요](./architecture/OVERVIEW.md)와 [ADR](./adr/README.md)이다. 옛 코드를 지울 때 함께 지운다.
+
 ## 1. 목적
 
 이 문서는 현재 StockInsight의 실제 기술 구조, 런타임 흐름, 데이터 저장 방식, 운영상 주의점을 정리한 기술 기준 문서다.

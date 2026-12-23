@@ -1,5 +1,7 @@
 # UI-5a 커스텀 차트 디자인 검증 기록
 
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+
 이슈: https://github.com/eom-tae-in/stock-insight/issues/36
 브랜치: `feat/36/custom-chart-design`
 기준: `develop`의 `f2ea79d7f2388f257ba626a632ae7c14a3891497`.

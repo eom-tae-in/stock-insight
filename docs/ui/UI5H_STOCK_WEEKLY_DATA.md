@@ -1,5 +1,7 @@
 # UI-5h 종목 상세 주간 데이터
 
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+
 이슈 #52·브랜치 feat/52/stock-weekly-card. 이슈를 먼저 만들고 담당자
 eom-tae-in·enhancement를 지정했다. 기준 develop은 PR #51 squash
 `3b0d9f5f55f8e5932cc90ea1852dfb8877b8e5bd`다. #50은 병합으로 자동으로 닫혔다.

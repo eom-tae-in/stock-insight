@@ -1,5 +1,7 @@
 # Trends 워커
 
+> **대체됨 (2026-12-23).** Python 수집기는 Go 서비스 `trend-data`로 대체하기로 했다([ADR-0008](../../docs/adr/0008-search-interest-data.md)).
+
 analysis-service 요청 메시지를 처리하고 결과 이벤트를 발행한다. DB 접근
 권한은 없으며 사용자 토큰이나 소유자 식별자를 메시지로 받지 않는다.
 현재 구현은 명시적 fixture 공급자만 지원한다. 실제 Google Trends 수집,
