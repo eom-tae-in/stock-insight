@@ -23,6 +23,17 @@ const gateway = createServer((request, response) => {
       response.writeHead(401).end()
       return
     }
+    if (request.url === '/api/v1/account') {
+      response.end(
+        JSON.stringify({
+          user_id: randomUUID(),
+          provider: 'kakao',
+          email: null,
+          created_at: new Date().toISOString(),
+        })
+      )
+      return
+    }
     if (request.method === 'DELETE') {
       job = null
       response.writeHead(204).end()
@@ -94,7 +105,8 @@ const application = spawn(
       ...process.env,
       WEB_AUTH_MODE: 'oidc',
       OIDC_ISSUER: provider.issuer,
-      OIDC_CLIENT_ID: 'stock-insight-web',
+      OIDC_CLIENT_ID: 'web',
+      OIDC_CLIENT_SECRET: provider.clientSecret,
       OIDC_ALLOW_LOCAL_HTTP: 'true',
       WEB_ORIGIN: origin,
       ANALYSIS_GATEWAY_URL: gatewayUrl,
@@ -182,7 +194,7 @@ try {
   await page.goto(`${origin}/login`)
   await verifyThemePreferences(page)
   await captureThemeMatrix(page, { screen: 'login', artifacts })
-  await page.getByRole('link', { name: /로그인/ }).click()
+  await page.getByRole('link', { name: '카카오로 로그인' }).click()
   await page.waitForURL('**/trends-jobs')
   await page.getByRole('button', { name: '화면 모드 선택' }).click()
   await page.waitForFunction(

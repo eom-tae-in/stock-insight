@@ -6,7 +6,7 @@ import {
   oidcConfig,
 } from '@/server/oidc/config'
 import { checkCsrf, deleteSession } from '@/server/oidc/session'
-import { logoutUrl } from '@/server/oidc/provider'
+import { logoutUrl, revokeTokens } from '@/server/oidc/provider'
 import { oidcErrorResponse, requestSession } from '@/server/oidc/http'
 
 export async function POST(request: NextRequest) {
@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
     if (id) await deleteSession(id)
     let destination: URL
     try {
+      await revokeTokens(session)
       destination = await logoutUrl(session)
     } catch {
       destination = new URL('/login?error=auth_error', oidcConfig().origin)

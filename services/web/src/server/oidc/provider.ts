@@ -1,6 +1,6 @@
 import * as oidc from 'openid-client'
 import { z } from 'zod'
-import { oidcConfig, OidcError } from './config'
+import { oidcConfig, OidcError, type SocialProvider } from './config'
 
 export const flowSchema = z
   .object({
@@ -15,7 +15,6 @@ export const tokenSchema = z
   .object({
     issuer: z.string(),
     subject: z.string().min(1),
-    displayName: z.string(),
     accessToken: z.string().min(1),
     refreshToken: z.string().min(1),
     idToken: z.string().min(1),
@@ -23,6 +22,18 @@ export const tokenSchema = z
   })
   .readonly()
 export type AuthTokens = z.infer<typeof tokenSchema>
+
+// 토큰과 공개키는 서버끼리 주고받는다. 컨테이너 안에서는 브라우저가 쓰는 주소로 auth에 닿지 못할 수 있다.
+const fetchFromAuth: oidc.CustomFetch = (url, options) => {
+  const { issuer, issuerInternal } = oidcConfig()
+  const target = new URL(url)
+  if (issuerInternal && target.origin === new URL(issuer).origin) {
+    const internal = new URL(issuerInternal)
+    target.protocol = internal.protocol
+    target.host = internal.host
+  }
+  return fetch(target, options as RequestInit)
+}
 
 let discovery: Promise<oidc.Configuration> | undefined
 async function provider(): Promise<oidc.Configuration> {
@@ -32,14 +43,11 @@ async function provider(): Promise<oidc.Configuration> {
       .discovery(
         new URL(config.issuer),
         config.clientId,
-        config.clientSecret
-          ? { client_secret: config.clientSecret }
-          : undefined,
-        config.clientSecret
-          ? oidc.ClientSecretPost(config.clientSecret)
-          : oidc.None(),
+        undefined,
+        oidc.ClientSecretBasic(config.clientSecret),
         {
           timeout: 5,
+          [oidc.customFetch]: fetchFromAuth,
           execute:
             config.allowLocalHttp && new URL(config.issuer).protocol === 'http:'
               ? [oidc.allowInsecureRequests]
@@ -58,10 +66,14 @@ async function provider(): Promise<oidc.Configuration> {
   return discovery
 }
 
-export async function authorizationUrl(flow: LoginFlow): Promise<URL> {
+export async function authorizationUrl(
+  flow: LoginFlow,
+  socialProvider: SocialProvider
+): Promise<URL> {
   return oidc.buildAuthorizationUrl(await provider(), {
     redirect_uri: `${new URL(oidcConfig().origin).origin}/api/auth/oidc/callback`,
-    scope: 'openid profile email',
+    scope: 'openid',
+    provider: socialProvider,
     state: flow.state,
     nonce: flow.nonce,
     code_challenge: await oidc.calculatePKCECodeChallenge(flow.verifier),
@@ -86,11 +98,6 @@ function tokensFrom(
   return tokenSchema.parse({
     issuer: claims?.iss ?? previous?.issuer,
     subject: claims?.sub ?? previous?.subject,
-    displayName:
-      claims?.preferred_username ??
-      claims?.name ??
-      previous?.displayName ??
-      claims?.sub,
     accessToken: response.access_token,
     refreshToken: response.refresh_token ?? previous?.refreshToken,
     idToken: response.id_token ?? previous?.idToken,
@@ -129,9 +136,16 @@ export async function refreshTokens(
   }
 }
 
+/** 이 로그인에서 나온 refresh 토큰을 끊는다. 이미 끊긴 토큰이어도 성공이다. */
+export async function revokeTokens(tokens: AuthTokens): Promise<void> {
+  await oidc.tokenRevocation(await provider(), tokens.refreshToken, {
+    token_type_hint: 'refresh_token',
+  })
+}
+
 export async function logoutUrl(tokens: AuthTokens): Promise<URL> {
   return oidc.buildEndSessionUrl(await provider(), {
     id_token_hint: tokens.idToken,
-    post_logout_redirect_uri: `${new URL(oidcConfig().origin).origin}/login`,
+    post_logout_redirect_uri: `${new URL(oidcConfig().origin).origin}/`,
   })
 }
