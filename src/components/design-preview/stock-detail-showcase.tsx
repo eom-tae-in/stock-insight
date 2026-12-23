@@ -7,6 +7,7 @@ import { StockDetailSummary } from '@/components/stock/stock-detail-summary'
 import { StockWeeklyCard } from '@/components/stock/stock-weekly-card'
 import { StockDetailRail } from '@/components/stock/stock-detail-rail'
 import { StockDetailNavigation } from '@/components/stock/stock-detail-navigation'
+import { StockDetailActions } from '@/components/stock/stock-detail-actions'
 import type { KeywordRecord } from '@/types/database'
 import type { SearchRecord } from '@/types'
 
@@ -93,7 +94,10 @@ export function StockDetailShowcase() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
       <StockDetailNavigation />
-      <StockDetailSummary record={summaryRecord} />
+      <StockDetailSummary
+        record={summaryRecord}
+        actions={<StockDetailActions id={record.id} ticker={record.ticker} />}
+      />
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section
           id="stock-price-chart"

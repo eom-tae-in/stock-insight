@@ -58,6 +58,45 @@ export async function inspectStockDetail(
   ).toBeEnabled()
   await expect(page.locator('.recharts-surface').first()).toBeVisible()
   const captures = []
+  const refresh = page.getByRole('button', { name: '최신화', exact: true })
+  const remove = page.getByRole('button', { name: '삭제', exact: true })
+  await remove.click()
+  const confirmation = page.getByRole('alertdialog')
+  await expect(confirmation).toContainText('선택한 NVDA')
+  await expect(confirmation.getByRole('button', { name: '취소' })).toBeFocused()
+  const confirmPath = join(
+    artifacts,
+    `detail-${width}-${theme}-delete-confirm.png`
+  )
+  await page.screenshot({ path: confirmPath, animations: 'disabled' })
+  captures.push(confirmPath)
+  await confirmation.getByRole('button', { name: '취소' }).click()
+  await expect(confirmation).toBeHidden()
+  await expect(remove).toBeFocused()
+  let refreshRoute
+  let refreshRequests = 0
+  await page.route('**/api/searches/preview-detail/refreshes', route => {
+    refreshRequests += 1
+    refreshRoute = route
+  })
+  await refresh.click()
+  await expect(page.getByRole('button', { name: '최신화 중…' })).toBeDisabled()
+  await expect(remove).toBeDisabled()
+  const busyPath = join(artifacts, `detail-${width}-${theme}-refresh-busy.png`)
+  await page.screenshot({ path: busyPath, animations: 'disabled' })
+  captures.push(busyPath)
+  await expect.poll(() => Boolean(refreshRoute)).toBe(true)
+  await refreshRoute.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ success: true }),
+  })
+  await expect(
+    page.getByRole('status').filter({ hasText: '종목을 최신화했어요.' })
+  ).toBeVisible()
+  await expect(refresh).toBeEnabled()
+  assert.equal(refreshRequests, 1)
+  await page.unroute('**/api/searches/preview-detail/refreshes')
   const rail = page.getByRole('complementary', {
     name: '종목 연결과 데이터 정보',
   })

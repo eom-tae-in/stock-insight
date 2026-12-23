@@ -6,6 +6,7 @@ import { MetricTile } from '@/components/shared/metric-tile'
 import { formatDisplayPrice, formatVolume } from '@/lib/format/display'
 import { stockDetailSummary } from '@/lib/stock/detail-summary'
 import type { SearchRecord } from '@/types'
+import type { ReactNode } from 'react'
 
 function shortDate(value: string | null, weekEnd = false) {
   if (!value) return '—'
@@ -16,8 +17,10 @@ function shortDate(value: string | null, weekEnd = false) {
 
 export function StockDetailSummary({
   record,
+  actions,
 }: {
   readonly record: SearchRecord
+  readonly actions?: ReactNode
 }) {
   const summary = stockDetailSummary(record.price_data)
   const currency = record.currency ?? record.ticker
@@ -29,7 +32,7 @@ export function StockDetailSummary({
       : `${difference < 0 ? '−' : '+'}${Math.abs(difference).toFixed(2)}`
   return (
     <div className="space-y-6">
-      <header className="flex items-start gap-4">
+      <header className="flex flex-wrap items-start gap-4">
         <TickerLogo ticker={record.ticker} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -86,6 +89,7 @@ export function StockDetailSummary({
             </time>
           </p>
         </div>
+        {actions}
       </header>
       <section
         aria-label="종목 핵심 지표"

@@ -12,6 +12,7 @@ import { StockDetailRail } from '@/components/stock/stock-detail-rail'
 import { getKeywords } from '@/server/keywords-service'
 import { getStockDataCacheInfo } from '@/server/cached-stock-service'
 import { StockDetailNavigation } from '@/components/stock/stock-detail-navigation'
+import { StockDetailActions } from '@/components/stock/stock-detail-actions'
 
 interface AnalysisPageProps {
   params: Promise<{ id: string }>
@@ -52,7 +53,12 @@ export default async function StockAnalysisDetailPage({
       <Container className="py-8">
         <StockDetailNavigation />
         <section className="mb-8">
-          <StockDetailSummary record={record} />
+          <StockDetailSummary
+            record={record}
+            actions={
+              <StockDetailActions id={record.id} ticker={record.ticker} />
+            }
+          />
         </section>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
