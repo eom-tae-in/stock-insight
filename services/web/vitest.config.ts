@@ -11,13 +11,11 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     exclude: [
       '**/node_modules/**',
-      '.worktrees/**',
       '**/dist/**',
       '**/.next/**',
       '**/coverage/**',
       'tests/integration/**',
       'tests/e2e/**',
-      'infra/local/runtime-smoke.test.mjs',
     ],
 
     coverage: {

@@ -1,108 +1,39 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# 의존성
+node_modules/
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
+# 빌드와 검사 결과
+.next/
+out/
+build/
+dist/
+coverage/
+bin/
+.gradle/
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+playwright-report/
+.playwright-mcp/
 
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
-services/**/build/
-services/.gradle/
-infra/local/.env
-
-# misc
-.DS_Store
+# 환경 변수와 비밀값
+.env
+.env.*
+!.env.example
 *.pem
 
-# local editor / agent tooling
+# 로그
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# 로컬 도구
+.DS_Store
 .worktrees/
 /scripts/
 .vscode/
 .idea/
 .claude/
 .mcp.json
-shrimp-rules.md
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env
-.env.local
-.env.production
-.env.development
-.env.test
-.env*.local
-!.env.example
-
-# vercel
 .vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# local SQLite database
-/data/*.db
-/data/*.db-shm
-/data/*.db-wal
-
-# Shrimp Task Manager data
-/shrimp_data/
-
-# Python virtual environment
-/venv/
-/venv_*/
-.venv/
-*.pyc
-__pycache__/
-
-# Playwright test artifacts
-/.playwright-mcp/
-.playwright-mcp/
-/test-results/
-/playwright-report/
-
-# Local k6 load test scratch files
-/tests/k6-local/
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-ENV/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-/lib/
-/lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+.omo/

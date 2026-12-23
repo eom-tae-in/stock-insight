@@ -1,6 +1,6 @@
 # Trends 비동기 작업 계약
 
-> **대체됨 (2026-12-23).** 사용자별 수집 작업 방식은 [ADR-0005](../adr/0005-messaging.md)와 [ADR-0006](../adr/0006-subscriptions-and-lifecycle.md)으로 대체됐다. 옛 `services/` 코드의 설명으로만 남긴다.
+> **대체됨 (2026-12-23).** 사용자별 수집 작업 방식은 [ADR-0005](../../adr/0005-messaging.md)와 [ADR-0006](../../adr/0006-subscriptions-and-lifecycle.md)으로 대체됐다. 옛 `services/` 코드의 설명으로만 남긴다.
 
 이슈 #18의 백엔드 구현 계약이다. 기존 Next API와 웹 인증은 아직 이 API로
 전환하지 않았다. 워커 공급자는 `fixture-v1`이며 실제 Google Trends 수집이 아니다.

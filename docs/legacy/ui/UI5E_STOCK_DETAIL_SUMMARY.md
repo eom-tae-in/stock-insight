@@ -1,6 +1,6 @@
 # UI-5e 종목 상세 헤더와 핵심 지표
 
-> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../../UI_SPEC.md)다.
 
 이슈 #46: https://github.com/eom-tae-in/stock-insight/issues/46
 브랜치 feat/46/stock-detail-metrics. 기준 develop은 PR #45 squash

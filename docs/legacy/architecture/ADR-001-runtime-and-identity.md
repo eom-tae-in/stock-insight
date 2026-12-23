@@ -1,6 +1,6 @@
 # ADR 001: container runtime and OIDC identity
 
-> **대체됨 (2026-12-23).** Keycloak과 Compose를 전제로 한 이 결정은 [ADR-0003](../adr/0003-login.md)(로그인)과 [ADR-0017](../adr/0017-hosting.md)(서버)로 대체됐다.
+> **대체됨 (2026-12-23).** Keycloak과 Compose를 전제로 한 이 결정은 [ADR-0003](../../adr/0003-login.md)(로그인)과 [ADR-0017](../../adr/0017-hosting.md)(서버)로 대체됐다.
 
 Status: selected engineering direction, not verified runtime or account import.
 Cloud vendor and production cutover remain unselected.

@@ -1,6 +1,6 @@
 # UI-5d 관심 종목 검색·등락 필터 검증
 
-> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../../UI_SPEC.md)다.
 
 이슈: https://github.com/eom-tae-in/stock-insight/issues/44
 브랜치: `feat/44/stock-list-filters`

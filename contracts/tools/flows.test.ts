@@ -68,7 +68,7 @@ interface Flow {
   branches?: { name: string; steps: Step[] }[]
 }
 
-const root = path.resolve(__dirname, '..')
+const root = path.resolve(import.meta.dirname, '..')
 const services = ['auth', 'analysis', 'market-data', 'trend-data', 'insight']
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8')
 

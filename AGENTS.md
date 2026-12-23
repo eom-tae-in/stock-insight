@@ -5,8 +5,8 @@
 ## 지금 상태
 
 - 검색 관심도와 주가를 비교하는 공개 웹 서비스를 **새 구조로 다시 만드는 중**이다. 새 구조는 2026-12-23에 사용자가 확정했다.
-- 이 저장소에는 새 구조의 문서와 약속서(`contracts/`), 그리고 **옛 구조의 코드**가 함께 있다. 옛 코드는 Next.js + Supabase(`src/`, `api/`, `migrations/`)와 중단한 전환 코드(`services/`, `infra/`)다.
-- 서비스 7개는 모두 이 저장소의 `services/<이름>/`에 만든다(ADR-0024). 조직이나 새 저장소를 만들지 않는다. 폴더는 로드맵 2-A에서 옮기며, 그 전까지는 옛 위치에 있다.
+- 서비스 7개는 모두 이 저장소의 `services/<이름>/`에 만든다(ADR-0024). 조직이나 새 저장소를 만들지 않는다. 서비스마다 `AGENTS.md`와 `README.md`가 있고, 의존성과 검사 명령도 따로다.
+- **옛 코드는 `services/web` 안에만 있다.** 옛 앱(Next.js + Supabase)이며 5-A에서 새 화면으로 바꾸고 지운다. 다른 폴더는 옛 앱을 쓰지 않는다. 새 서비스를 만들면서 옛 앱을 함께 고치지 않는다.
 - 어디까지 했고 다음이 무엇인지는 `docs/ROADMAP.md`에만 적는다.
 
 ## 시작하는 순서
@@ -26,7 +26,7 @@
 4. `docs/PERSONAS.md` 누구를 위한 것인지
 
 - 그림은 `docs/architecture/OVERVIEW.md`, 순서는 `docs/ROADMAP.md`, 색과 글꼴은 `DESIGN.md`를 본다.
-- "대체됨"이라고 표시한 문서는 옛 코드를 이해할 때만 쓴다. 옛 코드를 고칠 때는 `docs/TRD.md`와 `docs/API_CONVENTIONS.md`를 본다.
+- "대체됨"이라고 표시한 문서는 옛 코드를 이해할 때만 쓴다. 옛 코드의 문서는 `docs/legacy/`에 모았고 더 고치지 않는다.
 
 ## 작업 원칙
 
@@ -49,7 +49,6 @@
 | 작업 순서, 진행 상태     | `docs/ROADMAP.md`                                                  |
 | 실행 방법, 환경 변수     | `README.md`                                                        |
 | API, 이벤트              | `contracts/`와 그 README                                           |
-| 옛 API                   | `docs/API_CONVENTIONS.md`                                          |
 | 공통 작업 규칙           | 이 파일                                                            |
 | 서비스별 작업 규칙       | `services/<이름>/AGENTS.md`. 틀은 `docs/SERVICE_GUIDE_TEMPLATE.md` |
 
@@ -78,12 +77,16 @@
 
 ## 검증
 
-```bash
-npm run check   # 타입, 린트, 포맷, 단위 검사
-npm run build   # 환경 변수가 필요하다. README의 실행 방법 참고
-```
+폴더마다 의존성을 따로 설치하고 그 폴더에서 검사한다.
 
-- 바꾼 것에 필요한 검사만 돌린다. 문서만 바꿨으면 `npm run format:check`로 충분하다. 나머지 명령은 `README.md`에 있다.
+| 폴더                   | 명령                                    |
+| ---------------------- | --------------------------------------- |
+| 맨 위                  | `npm run format:check` (전체 포맷)      |
+| `services/web`         | `npm run check`, `npm run build`        |
+| `services/api-gateway` | `./gradlew --no-daemon build`           |
+| `contracts`            | `npm run check`, `npm run lint:openapi` |
+
+- 바꾼 것에 필요한 검사만 돌린다. 문서만 바꿨으면 `npm run format:check`로 충분하다. 빌드에 필요한 환경 변수와 나머지 명령은 각 폴더의 README에 있다.
 - 처음 실행이 실패하면 원인을 찾아 최소한으로 고치고 최대 2번 다시 시도한다. 그래도 실패하면 멈추고 명령, 시도별 실패, 확인한 원인과 추측, 고친 것, 남은 오류, 다음 방법을 보고한다.
 - 명령 이름을 바꾸거나 검사를 쪼개 실패 횟수를 숨기지 않는다. 원인을 찾으려고 읽거나 재는 것은 시도로 세지 않는다. 사용자가 재개를 지시하면 횟수는 0부터 다시 세고 이전 기록은 남긴다.
 - 근거 없는 반복 실행, 검사 완화, 가짜 자격 증명은 금지한다. 통과, 실패, 보류를 구분해서 적는다.

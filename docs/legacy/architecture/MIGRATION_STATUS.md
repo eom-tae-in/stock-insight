@@ -1,6 +1,6 @@
 # MSA migration status
 
-> **대체됨 (2026-12-23).** Eureka·Keycloak·Python 수집기를 목표로 하던 **옛 전환의 기록**이다. 앞으로 할 일은 [로드맵](../ROADMAP.md)을 따른다.
+> **대체됨 (2026-12-23).** Eureka·Keycloak·Python 수집기를 목표로 하던 **옛 전환의 기록**이다. 앞으로 할 일은 [로드맵](../../ROADMAP.md)을 따른다.
 
 ## 2026-10-09 현재 범위: 디자인 우선 완료
 

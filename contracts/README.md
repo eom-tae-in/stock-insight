@@ -4,7 +4,7 @@
 
 - 결정 이유: [ADR-0004](../docs/adr/0004-api-contracts.md), [ADR-0005](../docs/adr/0005-messaging.md), [ADR-0023](../docs/adr/0023-contract-details.md)
 - 이 폴더가 약속서의 원본이고 위치를 옮기지 않는다([ADR-0024](../docs/adr/0024-monorepo.md)). `contracts/<서비스>/`는 그 서비스가 책임진다. 부르는 쪽은 여기서 코드를 생성해 자기 폴더에 커밋하고, 약속서와 같은 PR에서 고친다.
-- `tools/`의 정답 데이터 생성기(`golden*.ts`, `metrics.ts`)는 옛 TypeScript 구현을 불러 쓰므로 `web`에서 옛 코드를 지울 때 함께 지운다. 그때부터는 JSON 파일이 기준이다. `flows.test.ts`는 계속 쓴다.
+- `tools/`는 다른 폴더의 코드를 쓰지 않는다. 정답 데이터의 기준인 옛 TypeScript 계산식은 `tools/legacy-metrics.ts`에 사본으로 고정했다. `web`에서 옛 코드를 고치거나 지워도 정답 데이터는 그대로다.
 
 | 폴더                 | 내용                                                                         |
 | -------------------- | ---------------------------------------------------------------------------- |
@@ -71,13 +71,14 @@
 
 ## 검사
 
-```bash
-npx vitest run contracts                      # 흐름, 이벤트, 정답 데이터
-UPDATE_GOLDEN=1 npx vitest run contracts      # 규칙을 바꿨을 때 정답 데이터를 다시 만든다
-npx @redocly/cli@2.38.0 lint contracts/*/api/openapi.yaml   # 약속서 문법
-```
+이 폴더에서 실행한다.
 
-`npm test`에도 들어 있다.
+```bash
+npm ci
+npm run check           # 타입, 흐름, 이벤트, 정답 데이터
+npm run lint:openapi    # 약속서 문법
+npm run golden:update   # 규칙을 바꿨을 때 정답 데이터를 다시 만든다
+```
 
 ## 아직 넣지 않은 것
 

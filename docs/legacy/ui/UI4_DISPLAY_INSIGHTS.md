@@ -1,6 +1,6 @@
 # UI-4 표시 규칙 구현
 
-> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../../UI_SPEC.md)다.
 
 이슈: https://github.com/eom-tae-in/stock-insight/issues/34
 브랜치: `feat/34/display-insights`

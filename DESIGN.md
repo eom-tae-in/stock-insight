@@ -286,7 +286,7 @@ Brand·Button·ThemeToggle과 기존 인증 폼을 재사용하며 색·글꼴�
 그림 속 저장·내보내기는 설명용 텍스트이며 실제 버튼처럼 포커스를 받지 않는다.
 이전·다음·목차는 네이티브 링크, 주소의step으로 재방문·새로고침·뒤로가기를 지원한다.
 자동 넘김·새 모션은 없다.44px 조작 영역·본문14/22·모바일 제목24/32를 유지한다.
-키보드 포커스·라이트/다크·화면 폭별 검증과 부채는 docs/ui/PUBLIC_GUIDES.md에 기록한다.
+키보드 포커스·라이트/다크·화면 폭별 검증과 부채는 docs/legacy/ui/PUBLIC_GUIDES.md에 기록한다.
 기존 primary hover 대비 부채는 유지한다. 개인정보와 실제 계정 화면은 공개하지 않는다.
 
 ## 로그인·안내 경험 개편 · 이슈 #69
@@ -302,7 +302,7 @@ beui expandable-tabs의 방향성 있는 패널 교체와 reduced motion 원칙�
 기존 CSS/WAAPI로180ms translateX12px+opacity를 사용하고 새 모션 패키지는 추가하지 않는다.
 전환 중 다음 입력은 기존 애니메이션을 취소하고 즉시 새 상태에 반응한다.
 reduced-motion은 위치 이동 없이 즉시 표시한다. aria-live로 장수·제목을 읽는다.
-제목·설명·도식은 공통 토큰과 기존 자산을 유지하며 검증 결과는 docs/ui/LOGIN_GUIDE_EXPERIENCE.md에 기록한다.
+제목·설명·도식은 공통 토큰과 기존 자산을 유지하며 검증 결과는 docs/legacy/ui/LOGIN_GUIDE_EXPERIENCE.md에 기록한다.
 
 ### 안내 프레임과 조작 위치 고정
 

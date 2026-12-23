@@ -7,7 +7,7 @@
 [기존 서비스 열기](https://stock-insight-xi.vercel.app/) · [Figma 디자인](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o) · [새 요구사항](./docs/PRD.md) · [결정 기록](./docs/adr/README.md)
 
 > **버전 안내** — 데모는 `prod`의 기존 Next.js·Supabase·Vercel 버전입니다(로그인 필요).
-> 이 저장소의 코드도 아직 옛 구조입니다. 아래 새 기능과 새 구조는 설계를 마친 상태이며 구현 전입니다.
+> `services/web`의 코드도 아직 옛 앱입니다. 아래 새 기능과 새 구조는 설계를 마친 상태이며 구현 전입니다.
 
 [기존 구현](#기존-요구사항으로-구현한-것) · [사용자](#누구를-위해-새로-만드나요) · [새 제품](#무엇이-달라지나요) · [새 구조](#구조는-왜-어떻게-바꾸나요) · [진행 상태](#어디까지-진행했나요) · [실행 방법](#로컬-실행과-검증)
 
@@ -32,7 +32,7 @@ StockInsight는 **조회 → 비교 → 저장 → 같은 조건으로 다시 �
 
 기존 기술은 **Next.js 15 · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui · Recharts**,
 **Supabase Auth/PostgreSQL**, **Upstash Redis REST**, **Yahoo Finance · pytrends**입니다.
-기존 API와 데이터 흐름은 [TRD](./docs/TRD.md)에 정리했습니다.
+기존 API와 데이터 흐름은 [TRD](./docs/legacy/TRD.md)에 정리했습니다.
 위 표는 구현 기능 설명이며 현재 배포의 모든 기능을 재검증했다는 의미는 아닙니다.
 
 ## 누구를 위해 새로 만드나요?
@@ -107,86 +107,49 @@ MSA와 인프라를 실제로 운영해 보는 것도 이 프로젝트의 목적
 
 ```text
 stock-insight/
-├── src/            # Next.js 화면과 옛 서버 기능 (services/web으로 옮길 예정)
-├── api/            # 옛 Google Trends 수집 함수 (지울 예정)
-├── contracts/      # 새 서비스의 API·이벤트 약속서와 지표 정답 데이터
-├── services/       # 옛 구조의 Java 서비스와 Python 수집기 (쓸 부분만 옮기고 지울 예정)
-├── infra/local/    # 옛 구조의 로컬 실행 환경
-├── migrations/     # 옛 Supabase DB 변경 이력
-└── docs/           # 새 제품의 기준 문서와, "대체됨"이라고 표시한 옛 기록
+├── services/
+│   ├── web/          # 옛 Next.js 앱. 5-A에서 새 화면으로 바꾸고 옛 코드를 지움
+│   ├── api-gateway/  # Java. 토큰이 없는 요청을 막는 뼈대
+│   ├── auth/         # 아래 다섯은 역할과 작업 지침만 있고 코드는 아직 없음
+│   ├── analysis/
+│   ├── market-data/
+│   ├── trend-data/
+│   └── insight/
+├── contracts/        # 서비스의 API·이벤트 약속서와 지표 정답 데이터
+└── docs/             # 새 제품의 기준 문서. 옛 기록은 docs/legacy에만 있음
 ```
 
-새 서비스 7개는 모두 이 저장소의 `services/` 아래에 만들고, 빌드와 배포는 서비스마다 따로 합니다. 폴더 구조와 이유는 [ADR-0024](./docs/adr/0024-monorepo.md)에 있습니다.
+옛 코드는 `services/web`에만 있고 다른 폴더는 그 코드를 쓰지 않습니다. 폴더를 나눈 기준은 [ADR-0024](./docs/adr/0024-monorepo.md)에 있습니다.
 기존 계정과 데이터는 옮기지 않습니다. 지표 계산식은 옛 TypeScript 결과로 만든 정답 데이터와 비교해 확인합니다.
 
 ## 어디까지 진행했나요?
 
-| 구분        | 상태                                                                                                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 기존 서비스 | 종목·키워드·비교·저장·인증 구현, `prod` 데모 제공                                                                      |
-| 새 제품     | 요구사항, 화면 규칙, 구조, API 약속서를 확정. 구현 전                                                                  |
-| 다음 할 일  | 폴더 재구성 → 자동 검사와 로컬 실행 → 로그인과 데이터 수집. 진행 상태와 전체 순서는 [로드맵](./docs/ROADMAP.md)에 있음 |
+| 구분        | 상태                                                                                                     |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| 기존 서비스 | 종목·키워드·비교·저장·인증 구현, `prod` 데모 제공                                                        |
+| 새 제품     | 요구사항, 화면 규칙, 구조, API 약속서를 확정. 구현 전                                                    |
+| 다음 할 일  | 자동 검사와 로컬 실행 → 로그인과 데이터 수집. 진행 상태와 전체 순서는 [로드맵](./docs/ROADMAP.md)에 있음 |
 
 ## 로컬 실행과 검증
 
-Node.js **24 이상**을 사용합니다. 실행할 브랜치와 인증 모드를 먼저 선택합니다.
+서비스마다 의존성과 명령이 따로입니다. Node.js **24 이상**과 Java 21을 씁니다. 전체를 한 번에 띄우는 환경은 로드맵 2-B에서 만듭니다.
 
-<details>
-<summary><strong>기존 Supabase 방식 · prod 데모와 같은 계열</strong></summary>
+| 폴더                                                       | 실행과 검사                               |
+| ---------------------------------------------------------- | ----------------------------------------- |
+| [`services/web`](./services/web/README.md)                 | `npm ci` → `npm run dev`, `npm run check` |
+| [`services/api-gateway`](./services/api-gateway/README.md) | `./gradlew --no-daemon build`             |
+| [`contracts`](./contracts/README.md)                       | `npm ci` → `npm run check`                |
+| 맨 위                                                      | `npm ci` → `npm run format:check`         |
 
-기존 방식의 코드 경로가 남아 있습니다. 프로젝트 루트에서 실행합니다.
-
-```bash
-npm ci
-cp .env.example .env.local
-# .env.local에 실제 프로젝트 값 입력
-npm run dev
-```
-
-필수 환경변수는 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
-운영의 `PYTRENDS_INTERNAL_SECRET`입니다. 관리자·캐시 설정은 [환경변수 예시](./.env.example)를 참고합니다.
-실제 키·비밀번호는 커밋하지 않습니다.
-
-`next dev`만으로 `api/pytrends.py`는 실행되지 않습니다.
-Python 수집 함수까지 동작시키려면 Vercel 함수 런타임이 별도로 필요합니다.
-Python 의존성은 루트의 `requirements.txt`를 사용합니다.
-
-Vercel 자동 배포는 `develop`과 `prod`에서만 켜져 있습니다(`vercel.json`).
-작업 브랜치의 미리보기는 Preview 환경의 Supabase 값을 채울 때까지 꺼 둡니다.
-
-</details>
-
-<details>
-<summary><strong>옛 전환용 OIDC·MSA 경로 · 별도 설정과 런타임 필요</strong></summary>
-
-[로컬 인프라 안내](./infra/local/README.md), [웹 OIDC 설정](./docs/architecture/WEB_OIDC_TRENDS.md)을 따릅니다.
-설정 예시는 `infra/local/.env.example`, `infra/local/web.env.example`입니다.
-
-`WEB_AUTH_MODE=oidc`는 기존 Supabase 경로와 다른 모드입니다. 현재는 신규 인증·작업 경로를 제공하고
-기존 저장 API는 501로 차단합니다. 기존 서비스의 완전한 대체 모드가 아닙니다.
-현재 PC의 Docker 복구·통합 실행은 보류되어 있습니다.
-
-</details>
-
-| 수동 명령                                    | 확인 범위                                               |
-| -------------------------------------------- | ------------------------------------------------------- |
-| `npm run check`                              | 웹 타입·린트·포맷·단위 검사                             |
-| `npm run build`                              | 선택한 모드·환경변수로 Next.js 빌드                     |
-| `npm run test:integration`                   | DB 통합 검사 — 실행 가능한 Docker 환경 필요             |
-| `npm run test:e2e`                           | 기존 경로 브라우저 검사 — 계정·런타임 필요              |
-| `npm run test:web-oidc`                      | Redis와 OIDC/Gateway fixture를 이용한 신규 웹 경로 검사 |
-| `cd services && ./gradlew --no-daemon build` | Java 서비스 빌드·단위 검사 — Java 21 필요               |
-| `cd services/trends-worker && uv run pytest` | Python worker 단위·계약 검사                            |
-
-위 표는 **실행 방법**이며 이번 README 변경에서 명령 전체를 실행했다는 의미는 아닙니다.
-GitHub Actions는 비활성화 상태를 유지하며 자동 워크플로를 추가하지 않습니다.
+맨 위에서 `npm ci`를 하면 커밋할 때 포맷을 맞추는 훅이 켜집니다. `services/web`의 파일을 커밋하려면 그 폴더에서도 `npm ci`가 필요합니다.
+GitHub Actions는 2-B까지 꺼 두고, Vercel 자동 배포도 껐습니다(`vercel.json`).
 
 ## 더 살펴보기
 
-| 문서                                                                                                                                        | 읽을 내용                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| [PRD](./docs/PRD.md) / [페르소나](./docs/PERSONAS.md) / [화면 명세](./docs/UI_SPEC.md)                                                      | 무엇을 누구를 위해 만드는지    |
-| [결정 기록](./docs/adr/README.md) / [아키텍처 개요](./docs/architecture/OVERVIEW.md)                                                        | 왜 그렇게 만드는지             |
-| [로드맵](./docs/ROADMAP.md) / [GitHub 작업 규칙](./docs/GITHUB_WORKFLOW.md) / [Flyway 길라잡이](./docs/FLYWAY_GUIDE.md)                     | 어떤 순서와 방법으로 만드는지  |
-| [디자인 시스템](./DESIGN.md)                                                                                                                | 색, 글꼴, 표시 규칙            |
-| [TRD](./docs/TRD.md) / [API 규칙](./docs/API_CONVENTIONS.md) / [전환 기록](./docs/architecture/MIGRATION_STATUS.md) / [UI 기록](./docs/ui/) | 옛 코드의 설명과 기록 (대체됨) |
+| 문서                                                                                                                    | 읽을 내용                     |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| [PRD](./docs/PRD.md) / [페르소나](./docs/PERSONAS.md) / [화면 명세](./docs/UI_SPEC.md)                                  | 무엇을 누구를 위해 만드는지   |
+| [결정 기록](./docs/adr/README.md) / [아키텍처 개요](./docs/architecture/OVERVIEW.md)                                    | 왜 그렇게 만드는지            |
+| [로드맵](./docs/ROADMAP.md) / [GitHub 작업 규칙](./docs/GITHUB_WORKFLOW.md) / [Flyway 길라잡이](./docs/FLYWAY_GUIDE.md) | 어떤 순서와 방법으로 만드는지 |
+| [디자인 시스템](./DESIGN.md)                                                                                            | 색, 글꼴, 표시 규칙           |
+| [옛 문서](./docs/legacy/README.md)                                                                                      | 옛 코드의 설명과 기록         |

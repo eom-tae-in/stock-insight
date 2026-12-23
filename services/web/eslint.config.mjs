@@ -14,10 +14,6 @@ const eslintConfig = [
   {
     ignores: [
       'node_modules/**',
-      '.worktrees/**',
-      '**/.venv/**',
-      'services/**/build/**',
-      'services/.gradle/**',
       '.next/**',
       'out/**',
       'build/**',

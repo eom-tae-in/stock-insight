@@ -41,7 +41,7 @@ const envSchema = z.object({
   PYTRENDS_INTERNAL_SECRET: z
     .string()
     .optional()
-    .describe('Vercel /api/pytrends 내부 서버 호출 인증 secret'),
+    .describe('/api/pytrends 내부 서버 호출 인증 secret'),
   ADMIN_EMAILS: z.string().optional().describe('관리자 접근 허용 이메일 목록'),
 })
 

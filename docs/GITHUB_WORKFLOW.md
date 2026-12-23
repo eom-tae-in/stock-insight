@@ -22,7 +22,7 @@
 
 ## 1. 흐름
 
-이슈 → 브랜치 → 커밋 → PR(`dev`로) → 자동 검사 통과 → squash 병합 → worktree 삭제
+이슈 → 브랜치 → 커밋 → PR(`dev`로) → 자동 검사 통과 → squash 병합 → 작업 브랜치와 worktree 삭제
 
 **브랜치 (사용자 결정 2026-10-14)**
 
@@ -187,10 +187,9 @@ Closes #
 
 ## 5. CI (사용자 결정 2026-10-14)
 
-**먼저 지울 레거시 흔적 (2-A와 2-B)**
+**2-B에서 지울 레거시 흔적** (Vercel 배포 파일과 옛 백엔드는 2-A에서 지움)
 
 - `AGENTS.md`의 "GitHub Actions가 꺼져 있다" 규칙과 옛 구조 설명. 파일은 지우지 않고 고칩니다.
-- Vercel 배포 흔적: `api/pytrends.py`, `requirements.txt`, `.python-version`, README·`.env.example`·`src/lib/env.ts`의 Vercel 관련 내용
 - 저장소의 GitHub Actions 비활성 설정 해제 (2-B)
 
 **PR마다 전체 회귀 검사 (사용자 결정 2026-10-14)**
@@ -251,16 +250,16 @@ Closes #
 ## 6. worktree
 
 - worktree는 저장소 폴더 안 `.worktrees/` 아래에 만들고, 이 폴더는 `.gitignore`에 넣습니다.
-- 작업이 끝나면(PR 병합 후) 그 worktree와 로컬 브랜치를 지웁니다.
+- PR이 병합되면 그 작업 브랜치를 원격과 로컬에서 묻지 않고 지우고, worktree도 지웁니다(사용자 결정 2026-12-23). `dev`, `prod`와 병합하지 않은 브랜치는 지우지 않습니다.
 
-## 7. 모노레포로 바꾸는 순서 (로드맵 2-A)
+## 7. 모노레포로 바꾼 순서 (로드맵 2-A, 2026-12-23)
 
 1. 기존 브랜치와 worktree를 정리합니다. 지우는 것은 보관용 태그(`archive/<브랜치명>`)를 남깁니다.
 2. `develop`을 `dev`로 이름을 바꿉니다. `prod` 브랜치는 이미 있고 옛 데모가 떠 있으므로 6-A에서 처음 배포할 때까지 병합하지 않습니다.
-3. 화면 코드와 옛 서버 기능(`src/`, `public/`, `tests/`, `migrations/`, `data/`, 앱 설정 파일)을 `git mv`로 `services/web/`에 옮깁니다. 이력이 이어지도록 옮기는 커밋과 내용을 고치는 커밋을 나눕니다. 병합이 squash라 파일 내용은 거의 그대로 둡니다.
-4. 옛 `services/`와 `infra/local/`은 새 이름(`api-gateway`, `analysis`)에 쓸 부분만 옮기고 지웁니다. Eureka(`discovery-server`), Java `market-data-service`, Python 수집기, Keycloak 설정은 새 구조에서 쓰지 않습니다.
-5. 맨 위에는 문서 포맷과 커밋 훅만 맡는 `package.json`을 남기고, `contracts/tools/`가 옮긴 위치의 옛 계산 코드를 읽게 고칩니다.
-6. Vercel은 지금 맨 위를 앱으로 보고 `develop`과 `prod`를 배포합니다. 폴더를 옮기는 PR에서 `develop` 자동 배포를 끕니다. `prod`의 데모는 그대로 남습니다. 새 코드를 계속 배포하려면 사용자가 Vercel의 Root Directory를 `services/web`으로 바꿉니다. 이 설정은 다음 배포부터 모든 브랜치에 적용되므로, 옛 폴더 구조인 `prod`를 다시 배포하면 실패합니다.
+3. 화면 코드와 옛 서버 기능(`src/`, `public/`, `tests/`, `migrations/`, 앱 설정 파일)을 `git mv`로 `services/web/`에 옮깁니다. 이력이 이어지도록 옮기는 커밋과 내용을 고치는 커밋을 나눕니다. 병합이 squash라 파일 내용은 거의 그대로 둡니다.
+4. 옛 `services/`와 `infra/local/`에서는 `api-gateway`만 이어 쓰고 나머지를 지웁니다. 옛 `analysis-service`는 관심도 수집 작업 전용이라 가져올 업무 코드가 없습니다. Eureka(`discovery-server`), Java `market-data-service`, Python 수집기, Keycloak 설정은 새 구조에서 쓰지 않습니다.
+5. 맨 위에는 문서 포맷과 커밋 훅만 맡는 `package.json`을 남기고, `contracts/`가 옛 계산식의 사본을 갖고 혼자 검사되게 합니다.
+6. Vercel은 지금 맨 위를 앱으로 보고 `develop`과 `prod`를 배포합니다. 폴더를 옮기는 PR에서 자동 배포를 끕니다(`vercel.json`). `prod` 브랜치는 바뀌지 않으므로 떠 있는 데모는 그대로 남습니다. Vercel의 Root Directory는 바꾸지 않습니다. 바꾸면 옛 폴더 구조인 `prod`를 다시 배포할 수 없습니다.
 
 ## 8. 그대로 유지하는 규칙
 

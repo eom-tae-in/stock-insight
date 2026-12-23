@@ -1,6 +1,6 @@
 # UI-5b 관심 종목 편집 구현과 검증 기록
 
-> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../../UI_SPEC.md)다.
 
 이슈: https://github.com/eom-tae-in/stock-insight/issues/38
 브랜치: `feat/38/stock-edit-design`
