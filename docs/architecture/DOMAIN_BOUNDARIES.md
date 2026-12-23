@@ -1,5 +1,7 @@
 # Domain boundaries and migration inventory
 
+> **대체됨 (2026-12-23).** 서비스 경계는 [ADR-0001](../adr/0001-services-and-languages.md)과 [아키텍처 개요](./OVERVIEW.md)로 대체됐다. 옛 `services/` 코드를 이해할 때만 참고한다.
+
 Status: implementation specification, not implemented services.
 Source: develop `6ee984024d1545d35377d3ae6214caf89b7badb1`.
 Supabase and Vercel are removal targets; RAG is excluded.

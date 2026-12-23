@@ -1,21 +1,23 @@
 # StockInsight development rules
 
-## Authorized migration
+## Target structure
 
-Migrate the existing application to a cloud-ready monorepo containing Next.js,
-Spring Cloud Eureka/Gateway, analysis-service, market-data-service, and a Python
-Trends worker using RabbitMQ. Preserve product behavior. The user superseded
-the original prompt's Supabase Auth and Vercel hosting requirements: neither
-platform is a target dependency. Replacement authentication and account
-migration must be explicitly designed; do not silently drop access controls.
-RAG is outside this migration's scope. Use DDD bounded contexts and business
-invariants for service ownership; infrastructure and workers are not contexts.
-Database schemas and application configuration may be redesigned. Preserve
-existing data through explicit migration, comparison, cutover, and rollback.
-Do not execute production migrations, paid cloud provisioning, or DNS changes
-without explicit authorization for those operations.
+2026-12-23 사용자가 2026년 10월에 정한 새 구조를 기준으로 확정했다. 이전 목표
+(단일 모노레포, Eureka, Keycloak, Python Trends worker)는 대체됐다.
+
+- 제품은 `docs/PRD.md`, 결정과 이유는 `docs/adr/README.md`, 전체 그림은
+  `docs/architecture/OVERVIEW.md`, 작업 순서는 `docs/ROADMAP.md`를 따른다.
+- GitHub 조직 `stock-insight-kr`의 저장소 9개로 나눈다. `web`(Next.js),
+  `api-gateway`·`auth`·`analysis`(Java), `market-data`·`trend-data`·`insight`(Go).
+- 기존 Supabase 계정과 데이터는 옮기지 않는다. 접근 제어를 조용히 빼지 않는다.
+- "대체됨"이라고 표시한 문서는 옛 코드를 이해할 때만 쓴다.
+- Do not execute production migrations, paid cloud provisioning, or DNS changes
+  without explicit authorization for those operations.
 
 ## GitHub workflow
+
+새 조직과 저장소에는 `docs/GITHUB_WORKFLOW.md`를 적용한다. 이 저장소는 조직으로
+옮기기 전까지 아래 규칙을 따른다.
 
 - Create a GitHub issue before creating each development branch.
 - Use `feat/<issue-number>/<short-task-name>` for development branches.
@@ -94,6 +96,7 @@ production deployment or classify the fixture backend as a complete migration.
 
 ## Continuity
 
-Read `docs/architecture/MIGRATION_STATUS.md` before resuming the migration.
-Record implementation separately from verified behavior. Existing TypeScript
-calculation results are the compatibility oracle for Java/Python ports.
+작업을 시작하기 전에 `docs/ROADMAP.md`와 `docs/adr/README.md`를 읽는다. 옛 전환의 기록은
+`docs/architecture/MIGRATION_STATUS.md`에 있다. Record implementation separately from
+verified behavior. Existing TypeScript calculation results are the compatibility
+oracle for Java/Go ports, except for the null and week rules in ADR-0009.

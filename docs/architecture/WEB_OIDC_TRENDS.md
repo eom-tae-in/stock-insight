@@ -1,5 +1,7 @@
 # 웹 OIDC 세션과 Trends 작업
 
+> **대체됨 (2026-12-23).** 옛 전환 경로의 실행 설명이다. 세션과 OIDC 코드는 새 `web`에서 다시 쓰고, 구조는 [ADR-0003](../adr/0003-login.md)을 따른다.
+
 이슈 #26의 전환 경로는 `WEB_AUTH_MODE=oidc`에서 활성화된다. 기본값은
 기존 모드다. 기존 계정 UUID를 이메일로 OIDC subject에 연결하지 않는다.
 OIDC 모드에서는 `/trends-jobs`와 신규 인증·작업 API만 사용할 수 있다.

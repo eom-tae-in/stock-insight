@@ -1,5 +1,7 @@
 # StockInsight API Conventions
 
+> **대체됨 (2026-12-23).** 이 문서는 **옛 Next.js API**의 규칙이다. 새 서비스의 API 규칙은 [ADR-0004](./adr/0004-api-contracts.md)와 [GitHub 작업 규칙](./GITHUB_WORKFLOW.md)을 따른다. 옛 API를 지울 때 함께 지운다.
+
 이 문서는 현재 StockInsight API가 따라야 하는 최소 규약을 정리한다.
 
 목표는 “지금 코드와 맞는 규칙”을 유지하는 것이다. 미래 구조 제안은 이 문서에 길게 넣지 않는다.
