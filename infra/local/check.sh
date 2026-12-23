@@ -9,7 +9,7 @@ report() { # 결과, 설명
   [ "$1" = 통과 ] || failed=1
 }
 
-running=$(docker compose ps --status running --format '{{.Service}} {{.Health}}')
+running=$(docker compose -f compose.yaml ps --status running --format '{{.Service}} {{.Health}}')
 for service in web api-gateway auth analysis market-data trend-data insight postgres rabbitmq redis; do
   if echo "$running" | grep -qx "$service healthy"; then
     report 통과 "$service 준비됨"
@@ -27,7 +27,7 @@ for account in $accounts; do
   for database in $accounts postgres template1; do
     # 비밀번호는 postgres 컨테이너가 받은 값을 쓴다. -h postgres로 붙어야 비밀번호를 확인한다.
     # shellcheck disable=SC2016
-    output=$(docker compose exec -T postgres sh -c '
+    output=$(docker compose -f compose.yaml exec -T postgres sh -c '
       variable=$(echo "$1" | tr a-z A-Z)_DB_PASSWORD
       PGPASSWORD=$(printenv "$variable") psql -h postgres -U "$1" -d "$2" -Atc "select current_user"
     ' sh "$account" "$database" 2>&1) || true
