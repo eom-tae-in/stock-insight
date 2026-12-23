@@ -98,8 +98,11 @@ export async function captureThemeMatrix(page, { screen, artifacts }) {
 
 export async function verifyThemePreferences(page) {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.waitForFunction(() =>
-    document.documentElement.classList.contains('dark')
+  await page.reload()
+  await page.waitForFunction(
+    () =>
+      document.documentElement.classList.contains('light') &&
+      !document.documentElement.classList.contains('dark')
   )
   assert.equal(await page.evaluate(() => localStorage.getItem('theme')), null)
   await page.evaluate(() => localStorage.setItem('theme', 'calm'))
