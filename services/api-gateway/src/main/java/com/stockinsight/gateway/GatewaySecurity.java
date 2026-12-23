@@ -2,20 +2,33 @@ package com.stockinsight.gateway;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
 
+/** 공개키로 서명, 만료, 발급자, 대상을 확인한다. auth에 물어보지 않으므로 auth가 잠깐 멈춰도 동작한다. */
 @Configuration
 public class GatewaySecurity {
     @Bean
     SecurityWebFilterChain security(ServerHttpSecurity http) {
         return http
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+            .logout(ServerHttpSecurity.LogoutSpec::disable)
+            .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
             .authorizeExchange(auth -> auth
                 .pathMatchers("/actuator/health/**").permitAll()
-                .anyExchange().authenticated())
-            .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
+                // 서비스 토큰(scope=internal)은 사용자가 아니므로 이 입구를 쓰지 못한다.
+                .anyExchange().hasAuthority("SCOPE_openid"))
+            .oauth2ResourceServer(oauth -> oauth
+                .jwt(Customizer.withDefaults())
+                .authenticationEntryPoint((exchange, exception) ->
+                    ProblemHandler.write(exchange, HttpStatus.UNAUTHORIZED))
+                .accessDeniedHandler((exchange, exception) ->
+                    ProblemHandler.write(exchange, HttpStatus.FORBIDDEN)))
             .build();
     }
 }

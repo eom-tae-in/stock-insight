@@ -2,39 +2,145 @@ package com.stockinsight.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.PlainJWT;
+import com.nimbusds.jwt.SignedJWT;
+import java.io.InputStream;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.yaml.snakeyaml.Yaml;
 
+/** Redis 없이 켠다. 요청 수 제한이 멈춰도 나머지는 그대로 동작해야 한다. */
 @SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-        "OIDC_ISSUER=http://auth.invalid",
-        "OIDC_JWKS_URI=http://auth.invalid/oauth2/jwks"
-    })
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "REDIS_URL=redis://127.0.0.1:1")
 class GatewayApplicationTest {
+    private static final FakeServices SERVICES = new FakeServices();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        SERVICES.register(registry);
+    }
+
     @Value("${local.server.port}")
     private int port;
 
     @Test
     void healthIsOpen() throws Exception {
-        assertThat(status("/actuator/health/liveness")).isEqualTo(200);
+        assertThat(get("/actuator/health/liveness", null).statusCode()).isEqualTo(200);
+        assertThat(get("/actuator/health/readiness", null).statusCode()).isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"auth", "analysis", "market-data", "trend-data", "insight"})
+    void everyPublicPathInTheContractReachesItsServiceAndInternalPathsDoNot(String service) throws Exception {
+        for (String path : contractPaths(service)) {
+            HttpResponse<String> response = get(path.replaceAll("\\{[^}]+}", "0193f0aa-0000-7000-8000-000000000001"),
+                    SERVICES.token());
+            if (path.startsWith("/api/v1/internal/")) {
+                assertThat(response.statusCode()).as(path).isEqualTo(404);
+            } else {
+                assertThat(response.body()).as(path).isEqualTo(service);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/api/v1/cards/../internal/subscriptions",
+        "/api/v1/cards/%2e%2e/internal/subscriptions",
+        "/api/v1/cards/..%2finternal/subscriptions",
+        "/api/v1/cards//../internal/subscriptions",
+        "/oauth2/token",
+        "/actuator/env"
+    })
+    void otherPathsAreNotForwarded(String path) throws Exception {
+        SERVICES.lastHeaders = null;
+        assertThat(get(path, SERVICES.token()).statusCode()).isIn(400, 404);
+        assertThat(SERVICES.lastHeaders).isNull();
+    }
+
+    @Test
+    void userHeadersFromOutsideAreRemoved() throws Exception {
+        get("/api/v1/usage", SERVICES.token(), "X-User-Id", "someone", "X-Admin", "true", "X-Correlation-Id", "fake");
+        assertThat(SERVICES.lastHeaders).doesNotContainKeys("X-user-id", "X-admin");
+        assertThat(SERVICES.lastHeaders.getFirst("X-Correlation-Id")).isNotEqualTo("fake");
+        assertThat(SERVICES.lastHeaders.getFirst("Authorization")).startsWith("Bearer ");
     }
 
     @Test
     void requestWithoutTokenIsRejected() throws Exception {
-        assertThat(status("/api/v1/cards")).isEqualTo(401);
+        assertRejected(null);
+        assertThat(get("/api/v1/internal/subscriptions", null).statusCode()).isEqualTo(401);
     }
 
-    private int status(String path) throws IOException, InterruptedException {
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
-            return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    @Test
+    void forgedTokensAreRejected() throws Exception {
+        assertRejected("not-a-token");
+        assertRejected(SERVICES.token(claims -> claims, FakeServices.newKey()));
+        assertRejected(SERVICES.token(claims -> claims.issuer("http://evil.test"), SERVICES.key));
+        assertRejected(SERVICES.token(claims -> claims.audience("web"), SERVICES.key));
+
+        // 내용을 바꾸고 서명은 그대로 둔 토큰
+        String[] parts = SERVICES.token().split("\\.");
+        assertRejected(parts[0] + "." + SERVICES.token().split("\\.")[1] + "." + parts[2]);
+
+        JWTClaimsSet claims = SignedJWT.parse(SERVICES.token()).getJWTClaimsSet();
+        assertRejected(new PlainJWT(claims).serialize());
+
+        // 누구나 아는 공개키를 비밀값처럼 써서 서명한 토큰
+        SignedJWT confused = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256).keyID("auth").build(), claims);
+        confused.sign(new MACSigner(SERVICES.key.toRSAPublicKey().getEncoded()));
+        assertRejected(confused.serialize());
+    }
+
+    @Test
+    void expiredTokensAreRejected() throws Exception {
+        assertRejected(SERVICES.token(
+                claims -> claims.expirationTime(Date.from(Instant.now().minusSeconds(120))), SERVICES.key));
+    }
+
+    @Test
+    void serviceTokensCannotUseThisEntrance() throws Exception {
+        String token = SERVICES.token(
+                claims -> claims.subject("analysis").claim("scope", List.of("internal")), SERVICES.key);
+        HttpResponse<String> response = get("/api/v1/cards", token);
+        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(response.body()).contains("\"code\":\"FORBIDDEN\"");
+    }
+
+    private void assertRejected(String token) throws Exception {
+        SERVICES.lastHeaders = null;
+        HttpResponse<String> response = get("/api/v1/cards", token);
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+        assertThat(response.body()).contains("\"code\":\"UNAUTHENTICATED\"");
+        assertThat(SERVICES.lastHeaders).isNull();
+    }
+
+    private HttpResponse<String> get(String path, String token, String... headers) throws Exception {
+        return new Client(port).get(path, token, headers);
+    }
+
+    private static List<String> contractPaths(String service) throws Exception {
+        try (InputStream file = Files.newInputStream(Path.of("../../contracts", service, "api/openapi.yaml"))) {
+            Map<String, Map<String, Object>> contract = new Yaml().load(file);
+            return contract.get("paths").keySet().stream().filter(path -> path.startsWith("/api/")).toList();
         }
     }
 }
