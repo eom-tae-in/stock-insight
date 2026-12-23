@@ -1,0 +1,664 @@
+openapi: 3.0.3
+info:
+  title: insight
+  version: v1
+  description: |
+    관심도와 주가가 같이 움직였는지 계산하고, 관계 높은 키워드와 종목을 찾는다.
+
+    - 문장은 만들지 않는다. `web`이 판정, 방향, 시차를 화면 명세의 문장 틀에 넣는다.
+    - 계산 규칙은 ADR-0011을 따른다. 판정 기준 숫자는 설정값이라 응답에 함께 준다.
+servers:
+  - url: https://api.example.com
+security:
+  - userToken: []
+tags:
+  - name: relations
+    description: 한 쌍의 관계
+  - name: discoveries
+    description: 관계 높은 키워드/종목 찾기
+  - name: internal
+    description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
+paths:
+  /api/v1/relations/lookup:
+    post:
+      operationId: lookupRelations
+      tags: [relations]
+      summary: 여러 쌍의 관계 판정
+      description: |
+        카드의 문장, 라벨, 정렬에 쓴다. 최근 데이터의 기본 기간으로 미리 계산한 결과다.
+        처음 보는 쌍은 계산을 예약하고 `PENDING`으로 준다. 그 뒤로는 데이터가 갱신될 때마다 다시 계산한다.
+        요청한 순서대로 준다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pairs]
+              properties:
+                pairs:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    $ref: '#/components/schemas/Pair'
+      responses:
+        '200':
+          description: 쌍마다 하나씩
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [pair, state]
+                      properties:
+                        pair:
+                          $ref: '#/components/schemas/Pair'
+                        state:
+                          type: string
+                          enum: [PENDING, READY]
+                          description: PENDING이면 잠시 뒤 다시 부른다
+                        relation:
+                          $ref: '#/components/schemas/Relation'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/relations/evidence:
+    get:
+      operationId: getRelationEvidence
+      tags: [relations]
+      summary: 근거 보기
+      description: |
+        조건을 바꾸면 그 자리에서 다시 계산한다. 결과를 저장하지 않으며 카드의 판정은 바뀌지 않는다.
+
+        - `from`과 `to`는 함께 보낸다. 안 보내면 카드 판정과 같은 기본 기간이다.
+        - 최소 기간(일 단위 6개월, 주 단위 1년)보다 짧으면 400 `PERIOD_TOO_SHORT`, 최근 5년 밖이거나 미래면 400 `PERIOD_OUT_OF_RANGE`.
+        - 고른 기간은 충분한데 데이터가 모자라면 200이고 `verdict`가 `INSUFFICIENT_DATA`다.
+      parameters:
+        - name: interest_series_key
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/SeriesKey'
+        - name: stock_series_key
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/SeriesKey'
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: return_basis
+          in: query
+          description: EXCESS는 시장 대비, ABSOLUTE는 절대 수익률
+          schema:
+            type: string
+            enum: [EXCESS, ABSOLUTE]
+            default: EXCESS
+      responses:
+        '200':
+          description: 판정과 근거
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/discoveries:
+    get:
+      operationId: findDiscoveries
+      tags: [discoveries]
+      summary: 이미 있는 찾기
+      description: |
+        찾기 화면에 다시 들어왔을 때 쓴다. 진행 중이거나 30일 안에 끝난 것이 있으면 하나, 없으면 빈 배열이다.
+        찾기는 대상마다 하나이고 누가 시작했는지는 남기지 않는다.
+      parameters:
+        - name: base_series_key
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/SeriesKey'
+        - name: target
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/DiscoveryTarget'
+      responses:
+        '200':
+          description: 0개 또는 1개
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 1
+                    items:
+                      $ref: '#/components/schemas/Discovery'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/discoveries/{discovery_id}:
+    get:
+      operationId: getDiscovery
+      tags: [discoveries]
+      summary: 찾기 진행 상황
+      parameters:
+        - name: discovery_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 진행 상황
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discovery'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/discoveries/{discovery_id}/results:
+    get:
+      operationId: listDiscoveryResults
+      tags: [discoveries]
+      summary: 찾기 결과
+      description: |
+        뚜렷함과 보통만 관계가 높은 순서로 준다. 끝나지 않았으면 409 `DISCOVERY_NOT_FINISHED`.
+        필터는 종목 찾기에만 쓴다. 순위는 필터를 적용한 뒤의 순서다.
+      parameters:
+        - name: discovery_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: markets
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items:
+              $ref: '#/components/schemas/Market'
+        - name: product_types
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items:
+              $ref: '#/components/schemas/ProductType'
+        - name: min_average_trading_value
+          in: query
+          description: 그 나라 통화. 안 보내면 국내는 10억 원·미국은 제한 없음
+          schema:
+            type: number
+            minimum: 0
+        - name: min_market_cap
+          in: query
+          description: 그 나라 통화
+          schema:
+            type: number
+            minimum: 0
+        - name: include_leveraged
+          in: query
+          description: 레버리지·인버스 포함
+          schema:
+            type: boolean
+            default: false
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        '200':
+          description: 통과한 것이 없으면 빈 배열
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryResults'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/internal/discoveries:
+    post:
+      operationId: startDiscovery
+      tags: [internal]
+      summary: 찾기 시작
+      description: |
+        `analysis`가 횟수를 확인한 뒤 부른다. 사용자 번호는 받지 않는다.
+        진행 중이거나 30일 안에 끝난 것이 있으면 그것을 주고 `created: false`다. 실패로 끝난 것은 새로 시작한다.
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base_series_key, target]
+              properties:
+                base_series_key:
+                  $ref: '#/components/schemas/SeriesKey'
+                target:
+                  $ref: '#/components/schemas/DiscoveryTarget'
+      responses:
+        '202':
+          description: 받음
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [discovery_id, created]
+                properties:
+                  discovery_id:
+                    type: string
+                    format: uuid
+                  created:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`auth`가 발급한 사용자 access 토큰'
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`auth`가 `client_credentials`로 발급한 토큰(`scope=internal`)'
+  responses:
+    Problem:
+      description: 오류
+      headers:
+        Retry-After:
+          description: 429와 503에서 다시 시도할 때까지 남은 초
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    SeriesKey:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: 시계열 키. 부르는 쪽은 만들지 않고 받은 그대로 쓴다. 읽어도 되는 것은 첫 `|` 앞의 종류뿐이다. `KR`·`US`·`INDEX`는 `market-data`, `naver`·`google`은 `trend-data`의 것이다
+    Market:
+      type: string
+      enum: [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX]
+    ProductType:
+      type: string
+      enum: [STOCK, ETF, ETN]
+    DiscoveryTarget:
+      type: string
+      enum: [KEYWORD, KR_STOCK, US_STOCK]
+    Pair:
+      type: object
+      required: [interest_series_key, stock_series_key]
+      properties:
+        interest_series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        stock_series_key:
+          $ref: '#/components/schemas/SeriesKey'
+    Period:
+      type: object
+      required: [from, to]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+    Verdict:
+      type: string
+      enum: [CLEAR, MODERATE, NONE, INSUFFICIENT_DATA]
+      description: 뚜렷함, 보통, 관계 없음, 데이터 부족
+    Direction:
+      type: string
+      nullable: true
+      enum: [SAME, OPPOSITE, null]
+      description: 같은 방향, 반대 방향. `verdict`가 CLEAR나 MODERATE일 때만 있다
+    LagWeeks:
+      type: integer
+      nullable: true
+      minimum: -4
+      maximum: 4
+      description: 양수면 관심도가 N주 먼저, 음수면 주가가 N주 먼저, 0이면 같은 주. 데이터가 모자라면 null
+    Correlation:
+      type: number
+      nullable: true
+      minimum: -1
+      maximum: 1
+      description: 순위 상관(Spearman). 데이터가 모자라면 null
+    Relation:
+      type: object
+      description: 아직 계산하지 않았으면 이 항목이 없다
+      required:
+        [verdict, direction, lag_weeks, correlation, period, calculated_at]
+      properties:
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        direction:
+          $ref: '#/components/schemas/Direction'
+        lag_weeks:
+          $ref: '#/components/schemas/LagWeeks'
+        correlation:
+          $ref: '#/components/schemas/Correlation'
+        period:
+          $ref: '#/components/schemas/Period'
+        calculated_at:
+          type: string
+          format: date-time
+    Evidence:
+      type: object
+      required:
+        [
+          pair,
+          relation,
+          return_basis,
+          sample_weeks,
+          confidence,
+          criteria,
+          lags,
+          surge,
+          trend,
+          cycle,
+        ]
+      properties:
+        pair:
+          $ref: '#/components/schemas/Pair'
+        relation:
+          $ref: '#/components/schemas/Relation'
+        return_basis:
+          type: string
+          enum: [EXCESS, ABSOLUTE]
+        sample_weeks:
+          type: number
+          minimum: 0
+          description: 겹침을 보정한 표본(주)
+        confidence:
+          type: string
+          enum: [HIGH, MODERATE, LOW]
+        criteria:
+          type: object
+          description: 이번 판정에 쓴 기준
+          required:
+            [
+              clear_correlation,
+              moderate_correlation,
+              false_discovery_rate,
+              minimum_period_days,
+            ]
+          properties:
+            clear_correlation:
+              type: number
+            moderate_correlation:
+              type: number
+            false_discovery_rate:
+              type: number
+            minimum_period_days:
+              type: integer
+        lags:
+          type: array
+          description: 시차별 상관. 데이터가 모자라면 빈 배열
+          maxItems: 9
+          items:
+            type: object
+            required: [lag_weeks, correlation]
+            properties:
+              lag_weeks:
+                type: integer
+                minimum: -4
+                maximum: 4
+              correlation:
+                $ref: '#/components/schemas/Correlation'
+        surge:
+          type: object
+          description: 관심도가 급증한 뒤 1주 동안의 주가
+          required: [count, enough, average_return_percent, win_rate_percent]
+          properties:
+            count:
+              type: integer
+              minimum: 0
+            enough:
+              type: boolean
+              description: 10회 미만이면 false
+            average_return_percent:
+              type: number
+              nullable: true
+            win_rate_percent:
+              type: number
+              nullable: true
+              minimum: 0
+              maximum: 100
+        trend:
+          type: object
+          description: 추세 동행(참고)
+          required: [correlation, period]
+          properties:
+            correlation:
+              $ref: '#/components/schemas/Correlation'
+            period:
+              $ref: '#/components/schemas/Period'
+        cycle:
+          type: object
+          description: 사이클(참고). 전년 대비 방향이 같았던 주의 비율과 지금 국면
+          required: [match_percent, interest_phase, price_phase]
+          properties:
+            match_percent:
+              type: number
+              nullable: true
+              minimum: 0
+              maximum: 100
+            interest_phase:
+              $ref: '#/components/schemas/Phase'
+            price_phase:
+              $ref: '#/components/schemas/Phase'
+    Phase:
+      type: string
+      nullable: true
+      enum: [UP, DOWN, null]
+      description: 전년보다 위면 UP, 아래면 DOWN. 알 수 없으면 null
+    Discovery:
+      type: object
+      required:
+        [
+          discovery_id,
+          base_series_key,
+          target,
+          state,
+          stage,
+          progress,
+          candidate_count,
+          passed_count,
+        ]
+      properties:
+        discovery_id:
+          type: string
+          format: uuid
+        base_series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        target:
+          $ref: '#/components/schemas/DiscoveryTarget'
+        state:
+          type: string
+          enum: [RUNNING, WAITING_QUOTA, SUCCEEDED, FAILED]
+          description: WAITING_QUOTA는 이번 달 관심도 예산이나 Claude 한도를 다 써서 멈춘 것
+        stage:
+          type: string
+          enum: [SELECTING, COLLECTING, CALCULATING, DONE]
+          description: 후보 고르기, 모으기, 관계 계산, 끝. 국내 종목 찾기는 CALCULATING부터 시작한다
+        progress:
+          type: object
+          description: 지금 단계에서 끝난 개수
+          required: [done, total]
+          properties:
+            done:
+              type: integer
+              minimum: 0
+            total:
+              type: integer
+              minimum: 0
+        candidate_count:
+          type: integer
+          minimum: 0
+        passed_count:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: 끝나기 전에는 null. 필터를 적용하기 전의 개수
+    DiscoveryResults:
+      type: object
+      required: [items, total, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [rank, series_key, name, relation]
+            properties:
+              rank:
+                type: integer
+                minimum: 1
+              series_key:
+                $ref: '#/components/schemas/SeriesKey'
+              name:
+                type: string
+                description: 종목 이름이나 검색어
+              stock:
+                $ref: '#/components/schemas/StockFacts'
+              relation:
+                $ref: '#/components/schemas/Relation'
+        total:
+          type: integer
+          minimum: 0
+          description: 필터를 적용한 뒤의 개수
+        next_cursor:
+          type: string
+          nullable: true
+    StockFacts:
+      type: object
+      description: 종목 찾기에만 있다
+      required:
+        [
+          ticker,
+          market,
+          product_type,
+          leveraged,
+          market_cap,
+          average_trading_value,
+        ]
+      properties:
+        ticker:
+          type: string
+        market:
+          $ref: '#/components/schemas/Market'
+        product_type:
+          $ref: '#/components/schemas/ProductType'
+        leveraged:
+          type: boolean
+        market_cap:
+          type: number
+          nullable: true
+        average_trading_value:
+          type: number
+          nullable: true
+    Problem:
+      type: object
+      description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum:
+            [
+              INVALID_REQUEST,
+              UNAUTHENTICATED,
+              FORBIDDEN,
+              SERIES_NOT_FOUND,
+              DISCOVERY_NOT_FOUND,
+              DISCOVERY_NOT_FINISHED,
+              PERIOD_TOO_SHORT,
+              PERIOD_OUT_OF_RANGE,
+              RATE_LIMITED,
+              UPSTREAM_UNAVAILABLE,
+            ]
+        minimum_period_days:
+          type: integer
+          description: '`PERIOD_TOO_SHORT`일 때 필요한 최소 일수'

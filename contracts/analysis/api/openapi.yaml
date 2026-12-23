@@ -1,0 +1,629 @@
+openapi: 3.0.3
+info:
+  title: analysis
+  version: v1
+  description: |
+    보관함 카드, 사용자별 한도와 횟수를 맡는다. 사용자 번호를 아는 곳은 `auth`와 여기뿐이다.
+
+    - 시계열 값과 관계 결과는 주지 않는다. `web`이 카드의 키로 `market-data`, `trend-data`, `insight`에서 받는다.
+    - 횟수를 세야 하는 요청(새 시계열 수집, 관계 찾기)은 여기로 받아 센 뒤 맡은 서비스에 넘긴다.
+servers:
+  - url: https://api.example.com
+security:
+  - userToken: []
+tags:
+  - name: cards
+    description: 내 키워드, 내 종목
+  - name: requests
+    description: 횟수를 세는 요청
+  - name: internal
+    description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
+paths:
+  /api/v1/cards:
+    get:
+      operationId: listCards
+      tags: [cards]
+      summary: 보관함의 카드 목록
+      description: |
+        저장한 순서(최근 것 먼저)로 준다. 관계가 높은 순서는 `web`이 `insight`의 관계 결과를 받아 정렬한다.
+        그래서 `insight`가 멈춰도 목록은 보인다.
+      parameters:
+        - name: collection
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Collection'
+        - name: cursor
+          in: query
+          description: 앞 응답의 `next_cursor`
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 200
+      responses:
+        '200':
+          description: 카드 목록
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createCard
+      tags: [cards]
+      summary: 카드 저장
+      description: |
+        쌍 카드는 키 두 개를 모두, 단독 카드는 보관함의 주인공 쪽 키만 보낸다(내 키워드면 관심도, 내 종목이면 종목).
+        키는 `market-data`와 `trend-data`가 준 것만 쓴다. 이름은 `analysis`가 두 서비스에서 확인해 채운다.
+
+        - 한도는 두 보관함을 합쳐 서로 다른 종목과 키워드 조건을 센다. 넘으면 409 `SAVE_LIMIT_EXCEEDED`.
+        - 같은 보관함에 같은 카드가 있으면 409 `CARD_ALREADY_EXISTS`와 그 카드의 `card_id`.
+        - 저장과 함께 `subscription.changed` 이벤트를 시계열마다 하나씩 남긴다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCard'
+      responses:
+        '201':
+          description: 저장된 카드
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/cards/{card_id}:
+    parameters:
+      - name: card_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getCard
+      tags: [cards]
+      summary: 카드 하나
+      description: 남의 카드도 없는 카드와 똑같이 404다.
+      responses:
+        '200':
+          description: 카드
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: attachCounterpart
+      tags: [cards]
+      summary: 단독 카드에 상대 붙이기
+      description: 이미 상대가 있으면 409 `COUNTERPART_ALREADY_SET`. 상대를 바꾸려면 지우고 새로 저장한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [counterpart_series_key]
+              properties:
+                counterpart_series_key:
+                  $ref: '#/components/schemas/SeriesKey'
+                keyword_label:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: 사용자가 입력한 표기. 키워드를 붙일 때 함께 보낸다
+      responses:
+        '200':
+          description: 쌍이 된 카드
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteCard
+      tags: [cards]
+      summary: 카드 지우기
+      description: 행을 바로 지우고 `INACTIVE` 구독 이벤트를 남긴다.
+      responses:
+        '204':
+          description: 지움
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/usage:
+    get:
+      operationId: getUsage
+      tags: [requests]
+      summary: 내 한도와 남은 횟수
+      responses:
+        '200':
+          description: 하루 횟수는 한국 시간 자정에 다시 채워진다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usage'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/collection-requests:
+    post:
+      operationId: requestCollection
+      tags: [requests]
+      summary: 아직 없는 시계열을 바로 수집
+      description: |
+        저장 전 조회와 함께 보기에서 상태가 `NOT_COLLECTED`인 시계열에 쓴다. 저장은 하지 않는다.
+
+        - 새로 수집할 때만 하루 횟수를 1 쓴다. 이미 있거나 수집 중이면 `charged: false`다. 그래서 다시 보내도 안전하다.
+        - 하루 횟수를 다 썼으면 429 `DAILY_LIMIT_EXCEEDED`. 카드 저장은 여전히 되고, 그 시계열은 다음 정기 갱신 때 수집된다.
+        - `COMPARE`이고 수집한 적 없는 해외 키워드면 409 `OVERSEAS_KEYWORD_NOT_COLLECTED`.
+        - `SAVE`이고 저장 한도가 차서 어차피 저장할 수 없으면 409 `SAVE_LIMIT_EXCEEDED`.
+        - 수집 서비스가 받지 못하면 쓴 횟수를 되돌리고 503을 준다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [series_key, purpose]
+              properties:
+                series_key:
+                  $ref: '#/components/schemas/SeriesKey'
+                purpose:
+                  type: string
+                  enum: [SAVE, COMPARE]
+                  description: SAVE는 저장 전 조회, COMPARE는 함께 보기
+      responses:
+        '202':
+          description: 받음. 진행은 시계열 응답의 `state`로 확인한다
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [series_key, charged, quota]
+                properties:
+                  series_key:
+                    $ref: '#/components/schemas/SeriesKey'
+                  charged:
+                    type: boolean
+                  quota:
+                    $ref: '#/components/schemas/DailyQuota'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/discovery-requests:
+    post:
+      operationId: requestDiscovery
+      tags: [requests]
+      summary: 관계 높은 키워드/종목 찾기 시작
+      description: |
+        횟수를 세고 `insight`에 넘긴다. 진행과 결과는 `insight`의 `/api/v1/discoveries/{discovery_id}`에서 본다.
+
+        - 같은 대상의 찾기가 진행 중이거나 30일 안의 결과가 있으면 그것을 돌려주고 횟수를 쓰지 않는다.
+        - 종목에서는 `KEYWORD`만, 키워드에서는 `KR_STOCK`과 `US_STOCK`만 찾는다. 아니면 400이다.
+        - `insight`가 받지 못하면 쓴 횟수를 되돌리고 503을 준다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base_series_key, target]
+              properties:
+                base_series_key:
+                  $ref: '#/components/schemas/SeriesKey'
+                target:
+                  $ref: '#/components/schemas/DiscoveryTarget'
+      responses:
+        '202':
+          description: 시작했거나 이미 있음
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [discovery_id, charged, quota]
+                properties:
+                  discovery_id:
+                    type: string
+                    format: uuid
+                  charged:
+                    type: boolean
+                  quota:
+                    $ref: '#/components/schemas/DailyQuota'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/series-views:
+    post:
+      operationId: recordSeriesViews
+      tags: [requests]
+      summary: 화면에서 본 시계열 알리기
+      description: |
+        상세, 함께 보기, 찾기 결과의 차트를 열 때 한 번 부른다. 누가 봤는지는 저장하지 않고 `series.viewed` 이벤트만 남긴다.
+        실패해도 화면에는 영향이 없다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [series_keys]
+              properties:
+                series_keys:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    $ref: '#/components/schemas/SeriesKey'
+      responses:
+        '204':
+          description: 받음
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/internal/subscription-counts:
+    get:
+      operationId: listSubscriptionCounts
+      tags: [internal]
+      summary: 시계열별 활성 구독 수
+      description: 수집 서비스가 하루 한 번 자기 기록과 비교한다. 다른 시계열만 `listSubscriptions`로 자세히 맞춘다.
+      security:
+        - serviceToken: []
+      parameters:
+        - name: owner
+          in: query
+          required: true
+          description: 시계열을 가진 서비스
+          schema:
+            type: string
+            enum: [market-data, trend-data]
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5000
+            default: 1000
+      responses:
+        '200':
+          description: 활성 구독이 1개 이상인 시계열
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [as_of, items, next_cursor]
+                properties:
+                  as_of:
+                    type: string
+                    format: date-time
+                    description: 이 시각 뒤에 받은 이벤트는 비교에서 뺀다
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [series_key, active_count]
+                      properties:
+                        series_key:
+                          $ref: '#/components/schemas/SeriesKey'
+                        active_count:
+                          type: integer
+                          minimum: 1
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /api/v1/internal/subscriptions:
+    get:
+      operationId: listSubscriptions
+      tags: [internal]
+      summary: 시계열 하나의 활성 구독
+      description: 여기에 없는 구독은 지워진 것이다.
+      security:
+        - serviceToken: []
+      parameters:
+        - name: series_key
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/SeriesKey'
+      responses:
+        '200':
+          description: 활성 구독
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [as_of, items]
+                properties:
+                  as_of:
+                    type: string
+                    format: date-time
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [subscription_id, version]
+                      properties:
+                        subscription_id:
+                          type: string
+                          format: uuid
+                        version:
+                          type: integer
+                          minimum: 1
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`auth`가 발급한 사용자 access 토큰. `sub`가 사용자 번호다'
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`auth`가 `client_credentials`로 발급한 토큰(`scope=internal`)'
+  responses:
+    Problem:
+      description: 오류
+      headers:
+        Retry-After:
+          description: 429와 503에서 다시 시도할 때까지 남은 초
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    SeriesKey:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: 시계열 키. 부르는 쪽은 만들지 않고 받은 그대로 쓴다. 읽어도 되는 것은 첫 `|` 앞의 종류뿐이다. `KR`·`US`·`INDEX`는 `market-data`, `naver`·`google`은 `trend-data`의 것이다
+    NextCursor:
+      type: string
+      nullable: true
+      description: 다음 쪽이 없으면 null
+    Collection:
+      type: string
+      enum: [KEYWORDS, STOCKS]
+      description: KEYWORDS는 내 키워드, STOCKS는 내 종목
+    DiscoveryTarget:
+      type: string
+      enum: [KEYWORD, KR_STOCK, US_STOCK]
+    NewCard:
+      type: object
+      required: [collection]
+      properties:
+        collection:
+          $ref: '#/components/schemas/Collection'
+        interest_series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        stock_series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        keyword_label:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 사용자가 입력한 표기. `interest_series_key`를 보낼 때 함께 보낸다
+    Card:
+      type: object
+      required: [card_id, collection, created_at]
+      properties:
+        card_id:
+          type: string
+          format: uuid
+        collection:
+          $ref: '#/components/schemas/Collection'
+        keyword:
+          $ref: '#/components/schemas/CardKeyword'
+        stock:
+          $ref: '#/components/schemas/CardStock'
+        created_at:
+          type: string
+          format: date-time
+    CardKeyword:
+      type: object
+      description: 상대가 아직 없는 내 종목 카드에는 이 항목이 없다
+      required: [series_key, label, provider]
+      properties:
+        series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        label:
+          type: string
+        provider:
+          type: string
+          enum: [NAVER, GOOGLE]
+    CardStock:
+      type: object
+      description: 상대가 아직 없는 내 키워드 카드에는 이 항목이 없다
+      required: [series_key, name, ticker, market]
+      properties:
+        series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        name:
+          type: string
+        ticker:
+          type: string
+        market:
+          type: string
+          enum: [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX]
+    CardPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+    DailyQuota:
+      type: object
+      required: [limit, remaining, resets_at]
+      properties:
+        limit:
+          type: integer
+          minimum: 0
+        remaining:
+          type: integer
+          minimum: 0
+        resets_at:
+          type: string
+          format: date-time
+    SaveLimit:
+      type: object
+      required: [limit, used]
+      properties:
+        limit:
+          type: integer
+          minimum: 0
+        used:
+          type: integer
+          minimum: 0
+    Usage:
+      type: object
+      required: [saved, daily]
+      properties:
+        saved:
+          type: object
+          required: [kr_stocks, us_stocks, naver_keywords, google_keywords]
+          properties:
+            kr_stocks:
+              $ref: '#/components/schemas/SaveLimit'
+            us_stocks:
+              $ref: '#/components/schemas/SaveLimit'
+            naver_keywords:
+              $ref: '#/components/schemas/SaveLimit'
+            google_keywords:
+              $ref: '#/components/schemas/SaveLimit'
+        daily:
+          type: object
+          required:
+            [
+              collections,
+              keyword_discoveries,
+              kr_stock_discoveries,
+              us_stock_discoveries,
+            ]
+          properties:
+            collections:
+              $ref: '#/components/schemas/DailyQuota'
+            keyword_discoveries:
+              $ref: '#/components/schemas/DailyQuota'
+            kr_stock_discoveries:
+              $ref: '#/components/schemas/DailyQuota'
+            us_stock_discoveries:
+              $ref: '#/components/schemas/DailyQuota'
+    Problem:
+      type: object
+      description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum:
+            [
+              INVALID_REQUEST,
+              UNAUTHENTICATED,
+              FORBIDDEN,
+              CARD_NOT_FOUND,
+              SERIES_NOT_FOUND,
+              CARD_ALREADY_EXISTS,
+              COUNTERPART_ALREADY_SET,
+              SAVE_LIMIT_EXCEEDED,
+              OVERSEAS_KEYWORD_NOT_COLLECTED,
+              DAILY_LIMIT_EXCEEDED,
+              RATE_LIMITED,
+              UPSTREAM_UNAVAILABLE,
+            ]
+        card_id:
+          type: string
+          format: uuid
+          description: '`CARD_ALREADY_EXISTS`일 때 이미 있는 카드'
+        quota:
+          $ref: '#/components/schemas/DailyQuota'

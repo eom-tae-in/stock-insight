@@ -1,0 +1,549 @@
+openapi: 3.0.3
+info:
+  title: market-data
+  version: v1
+  description: |
+    종목 목록과 검색, 주가와 시장 지수를 맡는다. 가격은 모두 분할을 반영한 화면용 가격이다.
+
+    - 지표 계산식과 빈 값 규칙은 `testdata/indicators`의 정답 데이터와 같아야 한다.
+    - 값이 없으면 null이다. 0은 실제 값이 0일 때만 준다.
+servers:
+  - url: https://api.example.com
+security:
+  - userToken: []
+tags:
+  - name: stocks
+    description: 종목 목록
+  - name: prices
+    description: 주가와 지수
+  - name: internal
+    description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
+paths:
+  /api/v1/stocks:
+    get:
+      operationId: searchStocks
+      tags: [stocks]
+      summary: 종목 검색
+      description: 이름과 종목 코드로 찾는다. 코스피·코스닥 주식과 ETF·ETN, 미국 주식과 ETF·ETN이 나온다. ELW는 없다.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: 잘 맞는 순서. 없으면 빈 배열
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Stock'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/price-series:
+    get:
+      operationId: getPriceSeries
+      tags: [prices]
+      summary: 주가와 지수의 시계열과 지표
+      description: |
+        최근 5년을 한 번에 준다. 기간은 화면이 받은 값에서 잘라 쓰므로 기간 매개변수가 없다.
+        지표는 5년보다 앞선 데이터까지 써서 계산한 뒤 자르므로 첫 주부터 값이 있을 수 있다.
+        키마다 상태가 따로 있다. 하나가 실패해도 나머지는 온다. 요청한 순서대로 준다.
+      security:
+        - userToken: []
+        - serviceToken: []
+      parameters:
+        - name: keys
+          in: query
+          required: true
+          description: '`keys=A&keys=B`처럼 반복한다. `|`와 한글은 URL 인코딩한다.'
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 20
+            items:
+              $ref: '#/components/schemas/SeriesKey'
+        - name: interval
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Interval'
+      responses:
+        '200':
+          description: 키마다 하나씩
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [series]
+                properties:
+                  series:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PriceSeries'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/internal/collections:
+    post:
+      operationId: startCollection
+      tags: [internal]
+      summary: 시계열 바로 수집
+      description: |
+        이미 있거나 수집 중이면 아무 일도 하지 않고 `created: false`를 준다. 다시 보내도 안전하다.
+        국내 종목과 지수는 늘 전부 받으므로 항상 `created: false`다.
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [series_keys, purpose]
+              properties:
+                series_keys:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    $ref: '#/components/schemas/SeriesKey'
+                purpose:
+                  type: string
+                  enum: [USER_REQUEST, DISCOVERY]
+                  description: 어느 예산에서 쓸지 고른다
+      responses:
+        '202':
+          description: 받음
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [series_key, state, created]
+                      properties:
+                        series_key:
+                          $ref: '#/components/schemas/SeriesKey'
+                        state:
+                          $ref: '#/components/schemas/CollectionState'
+                        created:
+                          type: boolean
+                          description: 이번 요청으로 새로 수집하면 true
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /api/v1/internal/stocks:
+    get:
+      operationId: listStocks
+      tags: [internal]
+      summary: 종목 여러 개 또는 한 나라 전체
+      description: '`analysis`는 카드의 종목 이름을, `insight`는 찾기 후보와 필터 값을 확인할 때 쓴다. `keys`와 `country` 중 하나만 보낸다.'
+      security:
+        - serviceToken: []
+      parameters:
+        - name: keys
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items:
+              $ref: '#/components/schemas/SeriesKey'
+        - name: country
+          in: query
+          schema:
+            type: string
+            enum: [KR, US]
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 500
+      responses:
+        '200':
+          description: 없는 키는 빠진다
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Stock'
+                  next_cursor:
+                    type: string
+                    nullable: true
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /api/v1/internal/closing-prices:
+    get:
+      operationId: listClosingPrices
+      tags: [internal]
+      summary: 국내 전 종목의 화면용 종가
+      description: |
+        `insight`가 국내 종목 찾기를 위해 통째로 복사할 때 쓴다. 종목마다 최근 5년의 일별 종가를 준다.
+        첫 쪽의 `revision`을 다음 쪽 요청에 넣는다. 그사이 가격이 다시 만들어졌으면 409이고 처음부터 다시 받는다.
+      security:
+        - serviceToken: []
+      parameters:
+        - name: country
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [KR]
+        - name: revision
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 종목 수
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 100
+      responses:
+        '200':
+          description: 종목별 종가
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision, items, next_cursor]
+                properties:
+                  revision:
+                    type: integer
+                    minimum: 1
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [series_key, dates, closes]
+                      properties:
+                        series_key:
+                          $ref: '#/components/schemas/SeriesKey'
+                        dates:
+                          type: array
+                          items:
+                            type: string
+                            format: date
+                        closes:
+                          type: array
+                          items:
+                            type: number
+                          description: '`dates`와 길이가 같다'
+                  next_cursor:
+                    type: string
+                    nullable: true
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`auth`가 발급한 사용자 access 토큰'
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`auth`가 `client_credentials`로 발급한 토큰(`scope=internal`)'
+  responses:
+    Problem:
+      description: 오류
+      headers:
+        Retry-After:
+          description: 429와 503에서 다시 시도할 때까지 남은 초
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    SeriesKey:
+      type: string
+      minLength: 1
+      maxLength: 300
+      description: 시계열 키. 부르는 쪽은 만들지 않고 받은 그대로 쓴다. 읽어도 되는 것은 첫 `|` 앞의 종류뿐이다. `KR`·`US`·`INDEX`는 `market-data`, `naver`·`google`은 `trend-data`의 것이다
+    CollectionState:
+      type: string
+      enum:
+        [
+          NOT_COLLECTED,
+          QUEUED,
+          COLLECTING,
+          READY,
+          FAILED,
+          WAITING_QUOTA,
+          DELAYED,
+        ]
+      description: |
+        NOT_COLLECTED 수집한 적 없음 · QUEUED 수집 대기 · COLLECTING 수집 중 · READY 완료 · FAILED 실패 ·
+        WAITING_QUOTA 한도 대기 · DELAYED 갱신 지연.
+        READY와 DELAYED가 아니어도 전에 받은 값이 있으면 `points`에 그대로 들어 있다. 빈 `points`를 성공으로 보지 말고 이 값을 본다.
+    DateRange:
+      type: object
+      required: [start, end]
+      properties:
+        start:
+          type: string
+          format: date
+        end:
+          type: string
+          format: date
+    Interval:
+      type: string
+      enum: [day, week, month]
+    Stock:
+      type: object
+      required:
+        [
+          series_key,
+          ticker,
+          name,
+          country,
+          market,
+          product_type,
+          leveraged,
+          market_cap,
+          average_trading_value,
+        ]
+      properties:
+        series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        ticker:
+          type: string
+        name:
+          type: string
+        country:
+          type: string
+          enum: [KR, US]
+        market:
+          type: string
+          enum: [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX]
+        product_type:
+          type: string
+          enum: [STOCK, ETF, ETN]
+        leveraged:
+          type: boolean
+          description: 레버리지·인버스 상품이면 true
+        market_cap:
+          type: number
+          nullable: true
+          description: 시가총액. 그 나라 통화
+        average_trading_value:
+          type: number
+          nullable: true
+          description: 최근 20거래일 평균 거래대금. 그 나라 통화
+    PriceSeries:
+      type: object
+      required:
+        [
+          series_key,
+          name,
+          currency,
+          interval,
+          state,
+          updated_at,
+          range,
+          points,
+          missing,
+          splits,
+        ]
+      properties:
+        series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        name:
+          type: string
+        currency:
+          type: string
+          enum: [KRW, USD, null]
+          nullable: true
+          description: 지수는 null
+        interval:
+          $ref: '#/components/schemas/Interval'
+        state:
+          $ref: '#/components/schemas/CollectionState'
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 마지막으로 수집에 성공한 시각
+        range:
+          type: object
+          description: 가지고 있는 일 데이터의 범위. `end`가 "○월 ○일까지"에 쓰는 날짜다
+          required: [start, end]
+          properties:
+            start:
+              type: string
+              format: date
+              nullable: true
+            end:
+              type: string
+              format: date
+              nullable: true
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/PricePoint'
+        missing:
+          type: array
+          description: 거래일인데 수집이 빠진 구간. 휴장일은 넣지 않는다
+          items:
+            $ref: '#/components/schemas/DateRange'
+        splits:
+          type: array
+          items:
+            $ref: '#/components/schemas/Split'
+    PricePoint:
+      type: object
+      description: 거래일이 없는 주와 달은 없다. 아직 끝나지 않은 주와 달도 없다
+      required:
+        [
+          date,
+          open,
+          high,
+          low,
+          close,
+          volume,
+          traded_close,
+          average,
+          yoy_percent,
+          gap_percent,
+        ]
+      properties:
+        date:
+          type: string
+          format: date
+          description: 일은 거래일, 주는 월요일, 월은 1일
+        open:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        close:
+          type: number
+        volume:
+          type: number
+        traded_close:
+          type: number
+          description: 분할을 반영하지 않은 마지막 거래일의 실제 종가
+        average:
+          type: number
+          nullable: true
+          description: 일은 7거래일, 주는 13주, 월은 3개월 평균 종가
+        yoy_percent:
+          type: number
+          nullable: true
+          description: 전년 대비(%). 일 보기는 늘 null
+        gap_percent:
+          type: number
+          nullable: true
+          description: 13주선 괴리(%). 주 보기만 있고 나머지는 늘 null
+    Split:
+      type: object
+      required: [date, from, to]
+      properties:
+        date:
+          type: string
+          format: date
+          description: 새 가격으로 거래를 시작한 날
+        from:
+          type: number
+          description: 10주가 1주가 되면 10
+        to:
+          type: number
+          description: 1주가 10주가 되면 10
+    Problem:
+      type: object
+      description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum:
+            [
+              INVALID_REQUEST,
+              UNAUTHENTICATED,
+              FORBIDDEN,
+              SERIES_NOT_FOUND,
+              REVISION_CHANGED,
+              RATE_LIMITED,
+              UPSTREAM_UNAVAILABLE,
+            ]
