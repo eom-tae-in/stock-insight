@@ -1,102 +1,100 @@
-# StockInsight development rules
+# StockInsight 작업 규칙
 
-## Target structure
+이 저장소에서 작업할 때 따르는 기준이다. 규칙의 원본은 이 파일 하나이고, `CLAUDE.md`는 이 파일을 불러온다.
 
-2026-12-23 사용자가 2026년 10월에 정한 새 구조를 기준으로 확정했다. 이전 목표
-(단일 모노레포, Eureka, Keycloak, Python Trends worker)는 대체됐다.
+## 지금 상태
 
-- 제품은 `docs/PRD.md`, 결정과 이유는 `docs/adr/README.md`, 전체 그림은
-  `docs/architecture/OVERVIEW.md`, 작업 순서는 `docs/ROADMAP.md`를 따른다.
-- GitHub 조직 `stock-insight-kr`의 저장소 9개로 나눈다. `web`(Next.js),
-  `api-gateway`·`auth`·`analysis`(Java), `market-data`·`trend-data`·`insight`(Go).
+- 검색 관심도와 주가를 비교하는 공개 웹 서비스를 **새 구조로 다시 만드는 중**이다. 새 구조는 2026-12-23에 사용자가 확정했다.
+- 이 저장소에는 새 구조의 문서와 약속서(`contracts/`), 그리고 **옛 구조의 코드**가 함께 있다. 옛 코드는 Next.js + Supabase(`src/`, `api/`, `migrations/`)와 중단한 전환 코드(`services/`, `infra/`)다.
+- 새 서비스는 GitHub 조직 `stock-insight-kr`의 저장소 9개에 만든다. 서비스 코드를 이 저장소에 새로 만들지 않는다. 이 저장소는 2단계에서 `web`이 된다.
+- 어디까지 했고 다음이 무엇인지는 `docs/ROADMAP.md`에만 적는다.
+
+## 시작하는 순서
+
+1. `docs/ROADMAP.md`에서 맡은 작업, 시작 조건, 완료 기준을 찾는다.
+2. 그 작업의 "먼저 읽을 것"에 적힌 문서만 읽는다. 문서를 한꺼번에 모두 읽지 않는다.
+3. 이슈와 브랜치를 만들고 시작한다.
+4. 끝나면 확인한 근거를 PR에 적고, 같은 PR에서 로드맵의 상태를 고친다.
+
+## 어떤 문서를 따르나
+
+문서끼리 다르면 위에 있는 것을 따르고, 어긋난 문서를 고친다.
+
+1. `docs/adr/` 결정과 이유
+2. `docs/PRD.md` 무엇을 만드는지
+3. `docs/UI_SPEC.md` 화면 규칙
+4. `docs/PERSONAS.md` 누구를 위한 것인지
+
+- 그림은 `docs/architecture/OVERVIEW.md`, 순서는 `docs/ROADMAP.md`, 색과 글꼴은 `DESIGN.md`를 본다.
+- "대체됨"이라고 표시한 문서는 옛 코드를 이해할 때만 쓴다. 옛 코드를 고칠 때는 `docs/TRD.md`와 `docs/API_CONVENTIONS.md`를 본다.
+
+## 작업 원칙
+
+- 계획과 현재 동작을 구분해서 적는다. 만들지 않은 것을 되는 것처럼 쓰지 않는다.
+- 결정을 바꾸면 새 ADR을 쓰고 PRD와 화면 명세를 함께 고친다.
+- 사용자가 꼭 정해야 하거나 페르소나의 필요로도 고르기 어려울 때만 묻는다. 묻는 이유를 먼저 한 줄로 적고 객관식으로 묻는다.
 - 기존 Supabase 계정과 데이터는 옮기지 않는다. 접근 제어를 조용히 빼지 않는다.
-- "대체됨"이라고 표시한 문서는 옛 코드를 이해할 때만 쓴다.
-- Do not execute production migrations, paid cloud provisioning, or DNS changes
-  without explicit authorization for those operations.
+- 옛 TypeScript 계산 결과가 Java와 Go 계산의 비교 기준이다. 빈 값과 주 경계만 ADR-0009를 따른다.
+- 옛 코드에서 보호 API는 401 JSON, 보호 페이지는 로그인 리다이렉트를 유지한다.
+- 운영 DB 변경, 유료 클라우드 생성, DNS 변경은 그 작업에 대한 명시적 승인 없이 하지 않는다.
 
-## GitHub workflow
+함께 고칠 문서:
 
-새 조직과 저장소에는 `docs/GITHUB_WORKFLOW.md`를 적용한다. 이 저장소는 조직으로
-옮기기 전까지 아래 규칙을 따른다.
+| 바꾼 것                  | 고칠 문서                                                |
+| ------------------------ | -------------------------------------------------------- |
+| 제품 흐름, 한도          | `docs/PRD.md`와 관련 ADR                                 |
+| 화면                     | `docs/UI_SPEC.md`                                        |
+| 서비스 구조, 데이터 흐름 | `docs/architecture/OVERVIEW.md`                          |
+| 작업 순서, 진행 상태     | `docs/ROADMAP.md`                                        |
+| 실행 방법, 환경 변수     | `README.md`                                              |
+| API, 이벤트              | `contracts/`와 그 README                                 |
+| 옛 API                   | `docs/API_CONVENTIONS.md`                                |
+| 공통 작업 규칙           | 이 파일과 `docs/REPO_GUIDE_TEMPLATE.md`의 공통 규칙 부분 |
 
-- Create a GitHub issue before creating each development branch.
-- Use `feat/<issue-number>/<short-task-name>` for development branches.
-- Open PRs against `develop`; `dev` in conversation means `develop`.
-- 작업 범위의 구현과 필요한 검증이 끝나면 추가 확인을 기다리지 않고 PR을 작성한다.
-  PR 본문에 `Closes #<작업 이슈 번호>`를 넣어 병합 시 작업 이슈가 닫히도록 연결한다.
-  PR 작성만으로 이슈를 먼저 닫지 않는다. 검증 실패·미완료 작업을 완료로 표시하지 않는다.
-- 이슈와 PR을 생성할 때 모두 담당자와 작업 목적에 맞는 라벨을 지정한다.
-  담당자가 별도로 정해지지 않으면 해당 저장소에 권한이 있는 현재 GitHub 계정을 사용한다.
-  기존 라벨의 의미를 확인해 선택하고, 맞는 라벨이 없으면 의미가 분명한 라벨을 만든다.
-  기존에 진행 중인 작업의 누락된 담당자·라벨도 채운다.
-- Merge only with squash merge after required checks pass. Do not bypass checks.
-- 일반 개발 커밋 제목은 `type: 한글 요약`으로 작성한다.
-  예: `feat: 게시판 기능 구현`. 타입은 feat, fix, chore, docs, test,
-  refactor 등 변경 목적에 맞는 소문자를 사용한다. 커밋 본문을 작성할
-  경우에도 한글로 작성한다. 코드 식별자와 명령어는 원문을 유지한다.
-- 이슈와 PR 제목은 반드시 `[TYPE] 한글 요약`으로 작성한다.
-  예: `[CHORE] 전체 GitHub CI/CD와 Vercel 배포 연결 제거`.
-  TYPE은 FEATURE, FIX, CHORE, DOCS, TEST, REFACTOR 등 변경 목적에
-  맞는 대문자를 사용한다. 이슈와 PR 본문은 한글로 작성하며 문제,
-  변경 범위, 검증 결과와 남은 사항을 실제 확인한 내용으로 기록한다.
-- Squash merge 커밋 제목은 `[TYPE] 한글 요약(#PR번호)`로 명시적으로
-  지정한다. 병합 시점의 PR 제목 뒤에 실제 PR 번호를 공백 없이 붙인다.
-  예: `[CHORE] 전체 GitHub CI/CD와 Vercel 배포 연결 제거(#23)`.
-  이슈 번호가 아닌 PR 번호를 사용한다. 이슈와 PR 제목에는 이 접미사를
-  붙이지 않는다.
-  Squash 커밋 본문도 한글로 작성하고, 영문 개발 커밋 목록이 기본
-  본문으로 들어가지 않도록 병합 시 제목과 본문을 직접 지정한다.
-  일반 개발 커밋의 `type: 한글 요약` 규칙과 혼용하지 않는다.
-- Keep local `scripts/` ignored. Do not commit credentials or local prompts.
-- The user requested removing every CI/CD workflow, including MSA Runtime,
-  and disabling GitHub Actions for this repository. Do not recreate or enable
-  automated workflows without a new user instruction. Keep manual test commands.
+## GitHub
 
-## Execution checkpoints and verification recovery
+조직의 새 저장소에는 `docs/GITHUB_WORKFLOW.md`를 적용한다. 이 저장소는 조직으로 옮기기 전까지 아래를 따른다.
 
-2026-10-09 사용자의 최신 지시로 기존 복구 후 중단 기준을 아래 규칙으로 대체한다.
-작업 도중의 정기 중단 기준은 다음 두 가지이며, 그 외에는 승인된 범위를 계속 진행한다.
-작업 완료에 따른 결과 보고와 기존 보안·파괴적 작업의 승인 경계는 유지한다.
+- **작업자는 사용자 계정으로만 남긴다.** 커밋 작성자와 커미터는 `eom-tae-in`이다. AI 도구의 공동 작업자 줄, 세션 링크, 생성 표시, 도구 이름을 넣은 브랜치를 커밋, 이슈, PR, 댓글, 문서에 남기지 않는다. 도구가 자동으로 붙이는 환경이면 올리지 말고 먼저 알린다. 이 규칙은 작업자 표시에 관한 것이다. `CLAUDE.md` 파일과 제품이 쓰는 LLM 설명(ADR-0014)은 그대로 둔다.
+- 브랜치를 만들기 전에 이슈를 만들고 `feat/<이슈번호>/<짧은-작업명>`을 쓴다. PR 대상은 `develop`이다. 대화의 `dev`도 `develop`이다.
+- 구현과 필요한 검증이 끝나면 추가 확인 없이 PR을 만들고 `Closes #<이슈번호>`를 넣는다. PR을 만든 것만으로 이슈를 닫거나, 끝나지 않은 일을 완료로 적지 않는다.
+- 이슈와 PR에 담당자와 목적에 맞는 라벨을 지정한다. 담당자가 따로 없으면 현재 GitHub 계정이다. 맞는 라벨이 없으면 뜻이 분명한 라벨을 만들고, 진행 중인 작업에 빠진 것도 채운다.
+- 제목과 본문은 한글로 쓴다. 본문에는 문제, 변경 범위, 검증 결과, 남은 일을 확인한 사실로 적는다.
 
-- 같은 테스트·검증의 최초 실행이 실패하면 원인을 조사하고 근거 있는 최소 수정 후
-  재시도한다. 최초 실행은 재시도0회이며 재시도는 최대2회다.
-  재시도2회 후에도 실패하면 추가 개발·실행을 멈추고 정확한 명령·시도별 실패·
-  확인한 원인과 미확정 가설·적용한 수정·남은 오류·다음 해결 방법을 보고한다.
-  재시도가 통과하면 작업을 계속한다. 명령 이름을 바꾸거나 같은 검증을 쪼개
-  실패 횟수를 숨기지 않는다. 원인 조사만 하는 읽기·계측은 검증 재시도와 구분한다.
-  사용자가 중단된 작업의 재개를 지시하면 새 실행 구간의 재시도 횟수를0으로
-  시작하되 이전 실패와 복구 기록은 보존한다.
-- 도구나 실행 환경이 제공한 컨텍스트 사용량이55% 이상이면 새 작업을 시작하지 않고
-  진행 상태·변경 파일·이슈/PR·검증 증거·남은 문제와 다음 작업을 기록한 뒤 멈춘다.
-  해당 실행에서 생성한 서버·브라우저 등은 안전하게 정리한다.
-  사용률이 제공되지 않으면 확인 불가로 기록하며 임의의 수치나 도달 여부를 만들지 않는다.
+| 대상             | 형식                                             | 예시                          |
+| ---------------- | ------------------------------------------------ | ----------------------------- |
+| 개발 커밋        | `type: 한글 요약`                                | `feat: 게시판 기능 구현`      |
+| 이슈와 PR        | `[TYPE] 한글 요약`                               | `[CHORE] 배포 연결 제거`      |
+| squash 병합 커밋 | `[TYPE] 한글 요약(#PR번호)`. 번호 앞에 공백 없음 | `[CHORE] 배포 연결 제거(#23)` |
 
-근거 없는 반복 실행·검사 완화·가짜 자격 증명은 금지한다. 실패·보류·통과를
-구분하고 미커밋 파일과 미병합 PR을 그대로 보고한다. 단지 한 단계가 끝났다는
-이유로 추가 확인을 요구하거나 멈추지 말고 다음 승인된 작업을 이어간다.
+- type은 feat, fix, chore, docs, test, refactor 등이고 이슈와 PR의 TYPE은 FEATURE, FIX, CHORE, DOCS, TEST, REFACTOR 등이다.
+- PR을 직접 검토하고 필요한 검사를 통과하면 **묻지 않고 `develop`에 병합한 뒤 결과를 알린다**(사용자 결정 2026-12-23). `prod` 병합과 배포, 브랜치나 이력 삭제, 비용이 드는 일은 먼저 승인받는다.
+- 병합은 squash로만 하고 검사를 우회하지 않는다. 병합할 때 제목과 한글 본문을 직접 지정한다.
+- 비밀값과 로컬 프롬프트를 커밋하지 않는다. 로컬 `scripts/`는 커밋하지 않는다.
+- worktree는 `.worktrees/` 아래에 만들고 병합 뒤 지운다.
+- **이 저장소에서는** 사용자 요청으로 자동 검사와 GitHub Actions를 껐다. 새 지시 없이 만들거나 켜지 않고, 손으로 돌리는 검사 명령은 유지한다. 새 저장소의 자동 검사는 2단계에서 만든다(ADR-0019).
 
-The user authorized continuing past the legacy Supabase/Vercel baseline failures
-without repairing or repeating those checks. Record them as failed legacy
-checks, never as passing. Keep useful calculation, ownership, and data tests;
-add replacement build, authentication, and full-stack checks for the new runtime.
-The retry limit above applies to replacement verifications.
+## 검증
 
-The user also waived the two local Docker startup failures caused by host disk
-exhaustion. GitHub Actions was subsequently disabled at the user's request.
-Record historical remote passes separately from new, unexecuted runtime checks;
-do not retry the broken local Docker environment or claim a new runtime pass.
-The retry limit above applies to manual replacement verifications.
+```bash
+npm run check   # 타입, 린트, 포맷, 단위 검사
+npm run build   # 환경 변수가 필요하다. README의 실행 방법 참고
+```
 
-On 2026-10-08 the user explicitly deferred the unresponsive local Docker engine
-and authorized continuing development. Do not retry Docker recovery without new
-direction. Record new DB/broker/OIDC runtime checks as deferred, not passing;
-retain their acceptance criteria as follow-up work. Available compilation,
-lint, type and unit/contract checks still apply. This waiver does not permit
-production deployment or classify the fixture backend as a complete migration.
+- 바꾼 것에 필요한 검사만 돌린다. 문서만 바꿨으면 `npm run format:check`로 충분하다. 나머지 명령은 `README.md`에 있다.
+- 처음 실행이 실패하면 원인을 찾아 최소한으로 고치고 최대 2번 다시 시도한다. 그래도 실패하면 멈추고 명령, 시도별 실패, 확인한 원인과 추측, 고친 것, 남은 오류, 다음 방법을 보고한다.
+- 명령 이름을 바꾸거나 검사를 쪼개 실패 횟수를 숨기지 않는다. 원인을 찾으려고 읽거나 재는 것은 시도로 세지 않는다. 사용자가 재개를 지시하면 횟수는 0부터 다시 세고 이전 기록은 남긴다.
+- 근거 없는 반복 실행, 검사 완화, 가짜 자격 증명은 금지한다. 통과, 실패, 보류를 구분해서 적는다.
+- 가짜 데이터로만 통과한 것을 실제로 동작한다고 적지 않는다.
 
-## Continuity
+사용자가 미뤄 둔 검사:
 
-작업을 시작하기 전에 `docs/ROADMAP.md`와 `docs/adr/README.md`를 읽는다. 옛 전환의 기록은
-`docs/architecture/MIGRATION_STATUS.md`에 있다. Record implementation separately from
-verified behavior. Existing TypeScript calculation results are the compatibility
-oracle for Java/Go ports, except for the null and week rules in ADR-0009.
+- 옛 Supabase와 Vercel 기준 검사의 실패는 고치거나 다시 돌리지 않는다. 실패로 적고 통과로 바꾸지 않는다.
+- 사용자 PC의 Docker 복구는 새 지시가 있을 때까지 다시 시도하지 않는다(2026-10-08). 그 때문에 못 한 DB, 메시지, 로그인 실행 검사는 보류로 적고, 확인할 내용은 후속 작업으로 남긴다. 컴파일, 린트, 타입, 단위, 계약 검사는 그대로 한다.
+
+## 멈추는 기준
+
+- 위의 재시도 2회가 모두 실패했을 때
+- 도구가 알려 준 컨텍스트 사용량이 55% 이상일 때. 새 작업을 시작하지 않고 상태, 바뀐 파일, 이슈와 PR, 검증 근거, 남은 문제, 다음 작업을 적은 뒤, 직접 띄운 서버와 브라우저를 정리하고 멈춘다. 사용량을 알 수 없으면 "확인 불가"로 적고 수치를 지어내지 않는다.
+
+그 외에는 승인된 범위를 계속 진행한다. 한 단계가 끝났다는 이유만으로 확인을 요구하거나 멈추지 않는다. 커밋하지 않은 파일과 병합하지 않은 PR은 그대로 보고한다.

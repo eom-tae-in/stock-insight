@@ -28,6 +28,7 @@ infra/local/.env
 *.pem
 
 # local editor / agent tooling
+.worktrees/
 /scripts/
 .vscode/
 .idea/

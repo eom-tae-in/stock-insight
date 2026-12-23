@@ -11,6 +11,7 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     exclude: [
       '**/node_modules/**',
+      '.worktrees/**',
       '**/dist/**',
       '**/.next/**',
       '**/coverage/**',
