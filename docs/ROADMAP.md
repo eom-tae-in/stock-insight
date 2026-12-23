@@ -6,13 +6,14 @@
 
 ## 지금 상태 (2026-12-23)
 
-| 작업                     | 상태                                                                                                     |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| 1-A 기존 작업 정리       | 끝남 ([#74](https://github.com/eom-tae-in/stock-insight/pull/74), 옛 브랜치 33개는 archive 태그로 보관)  |
-| 1-B 결정 문서 확정       | 끝남 ([#76](https://github.com/eom-tae-in/stock-insight/pull/76))                                        |
-| 1-C 약속서와 정답 데이터 | 끝남 ([#80](https://github.com/eom-tae-in/stock-insight/pull/80))                                        |
-| 2-A 폴더 재구성          | 끝남 ([#86](https://github.com/eom-tae-in/stock-insight/issues/86)). 기본 브랜치는 `dev`                 |
-| 2-B부터                  | 시작 전. 2-B부터 바로 시작할 수 있음. 조직과 새 저장소는 만들지 않음([ADR-0024](./adr/0024-monorepo.md)) |
+| 작업                      | 상태                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 1-A 기존 작업 정리        | 끝남 ([#74](https://github.com/eom-tae-in/stock-insight/pull/74), 옛 브랜치 33개는 archive 태그로 보관)      |
+| 1-B 결정 문서 확정        | 끝남 ([#76](https://github.com/eom-tae-in/stock-insight/pull/76))                                            |
+| 1-C 약속서와 정답 데이터  | 끝남 ([#80](https://github.com/eom-tae-in/stock-insight/pull/80))                                            |
+| 2-A 폴더 재구성           | 끝남 ([#86](https://github.com/eom-tae-in/stock-insight/issues/86)). 기본 브랜치는 `dev`                     |
+| 2-B 자동 검사와 로컬 실행 | 끝남 ([#90](https://github.com/eom-tae-in/stock-insight/issues/90)). k3d E2E와 배포 설정 검사는 5-C에서 추가 |
+| 3단계부터                 | 시작 전. 3-A, 3-B, 3-C, 3-D를 함께 시작할 수 있음                                                            |
 
 ## 단계
 

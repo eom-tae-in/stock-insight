@@ -1,0 +1,45 @@
+#!/bin/sh
+# 띄운 환경에서 서비스 뼈대와 DB 경계를 확인한다. 먼저 compose를 up --wait로 띄운다.
+set -eu
+cd "$(dirname "$0")"
+
+failed=0
+report() { # 결과, 설명
+  echo "$1 $2"
+  [ "$1" = 통과 ] || failed=1
+}
+
+running=$(docker compose ps --status running --format '{{.Service}} {{.Health}}')
+for service in web api-gateway auth analysis market-data trend-data insight postgres rabbitmq redis; do
+  if echo "$running" | grep -qx "$service healthy"; then
+    report 통과 "$service 준비됨"
+  else
+    report 실패 "$service 준비 안 됨"
+  fi
+done
+
+code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/cards || true)
+if [ "$code" = 401 ]; then report 통과 "토큰 없는 요청은 401"; else report 실패 "토큰 없는 요청이 $code"; fi
+
+# 서비스 계정마다 모든 DB에 접속해 본다. 자기 DB만 열려야 한다.
+accounts="auth analysis market_data trend_data insight"
+for account in $accounts; do
+  for database in $accounts postgres template1; do
+    # 비밀번호는 postgres 컨테이너가 받은 값을 쓴다. -h postgres로 붙어야 비밀번호를 확인한다.
+    # shellcheck disable=SC2016
+    output=$(docker compose exec -T postgres sh -c '
+      variable=$(echo "$1" | tr a-z A-Z)_DB_PASSWORD
+      PGPASSWORD=$(printenv "$variable") psql -h postgres -U "$1" -d "$2" -Atc "select current_user"
+    ' sh "$account" "$database" 2>&1) || true
+    if [ "$account" = "$database" ]; then
+      if [ "$output" = "$account" ]; then report 통과 "$account → 자기 DB 접속"; else report 실패 "$account → 자기 DB: $output"; fi
+    else
+      case $output in
+        *"permission denied for database"*) report 통과 "$account → $database 거부" ;;
+        *) report 실패 "$account → $database 거부되지 않음: $output" ;;
+      esac
+    fi
+  done
+done
+
+exit $failed

@@ -13,7 +13,11 @@
 
 ## 검증
 
-아직 코드가 없다. 2-B에서 뼈대를 만들 때 실제로 실행한 명령을 적는다.
+```bash
+go vet -tags integration ./...
+go test ./...                     # 단위 검사
+go test -tags integration ./...   # DB 통합 검사. Docker 필요
+```
 
 ## 이 서비스에서 지킬 것
 

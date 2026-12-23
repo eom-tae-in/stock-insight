@@ -1,0 +1,36 @@
+# Go 서비스 하나의 검사. ci.yml이 서비스마다 부른다.
+name: Go
+on:
+  workflow_call:
+    inputs:
+      service:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: services/${{ inputs.service }}/go.mod
+          cache-dependency-path: services/${{ inputs.service }}/go.sum
+      - name: 포맷과 의존성 정리
+        run: |
+          test -z "$(gofmt -l . | tee /dev/stderr)"
+          go mod tidy -diff
+      - run: go vet -tags integration ./...
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+          working-directory: services/${{ inputs.service }}
+          args: --build-tags=integration
+      - run: go test -race -tags integration ./...

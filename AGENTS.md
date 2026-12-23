@@ -6,7 +6,7 @@
 
 - 검색 관심도와 주가를 비교하는 공개 웹 서비스를 **새 구조로 다시 만드는 중**이다. 새 구조는 2026-12-23에 사용자가 확정했다.
 - 서비스 7개는 모두 이 저장소의 `services/<이름>/`에 만든다(ADR-0024). 조직이나 새 저장소를 만들지 않는다. 서비스마다 `AGENTS.md`와 `README.md`가 있고, 의존성과 검사 명령도 따로다.
-- **옛 코드는 `services/web` 안에만 있다.** 옛 앱(Next.js + Supabase)이며 5-A에서 새 화면으로 바꾸고 지운다. 다른 폴더는 옛 앱을 쓰지 않는다. 새 서비스를 만들면서 옛 앱을 함께 고치지 않는다.
+- **옛 코드는 `services/web` 안에만 있다.** 옛 앱(Next.js + Supabase)이며 5-A에서 새 화면으로 바꾸고 지운다. 다른 폴더는 옛 앱을 쓰지 않는다. `auth`, `analysis`, `market-data`, `trend-data`, `insight`는 상태 확인만 되는 뼈대다. 새 서비스를 만들면서 옛 앱을 함께 고치지 않는다.
 - 어디까지 했고 다음이 무엇인지는 `docs/ROADMAP.md`에만 적는다.
 
 ## 시작하는 순서
@@ -54,7 +54,7 @@
 
 ## GitHub
 
-지금은 아래를 따른다. 로드맵 2-B에서 자동 검사를 켜면 `docs/GITHUB_WORKFLOW.md`를 적용하고 이 절을 그에 맞게 고친다.
+자세한 규칙은 `docs/GITHUB_WORKFLOW.md`에 있다. 아래는 꼭 지킬 것이다.
 
 - **작업자는 사용자 계정으로만 남긴다.** 커밋 작성자와 커미터는 `eom-tae-in`이다. AI 도구의 공동 작업자 줄, 세션 링크, 생성 표시, 도구 이름을 넣은 브랜치를 커밋, 이슈, PR, 댓글, 문서에 남기지 않는다. 도구가 자동으로 붙이는 환경이면 올리지 말고 먼저 알린다. 이 규칙은 작업자 표시에 관한 것이다. `CLAUDE.md` 파일과 제품이 쓰는 LLM 설명(ADR-0014)은 그대로 둔다.
 - 브랜치를 만들기 전에 이슈를 만들고 `feat/<이슈번호>/<짧은-작업명>`을 쓴다. PR 대상은 `dev`다. 2026-12-23까지 `develop`이던 브랜치다.
@@ -62,11 +62,11 @@
 - 이슈와 PR에 담당자와 목적에 맞는 라벨을 지정한다. 담당자가 따로 없으면 현재 GitHub 계정이다. 맞는 라벨이 없으면 뜻이 분명한 라벨을 만들고, 진행 중인 작업에 빠진 것도 채운다.
 - 제목과 본문은 한글로 쓴다. 본문에는 문제, 변경 범위, 검증 결과, 남은 일을 확인한 사실로 적는다.
 
-| 대상             | 형식                                             | 예시                          |
-| ---------------- | ------------------------------------------------ | ----------------------------- |
-| 개발 커밋        | `type: 한글 요약`                                | `feat: 게시판 기능 구현`      |
-| 이슈와 PR        | `[TYPE] 한글 요약`                               | `[CHORE] 배포 연결 제거`      |
-| squash 병합 커밋 | `[TYPE] 한글 요약(#PR번호)`. 번호 앞에 공백 없음 | `[CHORE] 배포 연결 제거(#23)` |
+| 대상             | 형식                                         | 예시                           |
+| ---------------- | -------------------------------------------- | ------------------------------ |
+| 개발 커밋        | `type: 한글 요약`                            | `feat: 게시판 기능 구현`       |
+| 이슈와 PR        | `[TYPE] 한글 요약`                           | `[CHORE] 배포 연결 제거`       |
+| squash 병합 커밋 | `[TYPE] 한글 요약 (#PR번호)`. PR 제목 그대로 | `[CHORE] 배포 연결 제거 (#23)` |
 
 - type은 feat, fix, chore, docs, test, refactor 등이고 이슈와 PR의 TYPE은 FEATURE, FIX, CHORE, DOCS, TEST, REFACTOR 등이다.
 - PR을 직접 검토하고 필요한 검사를 통과하면 **묻지 않고 `dev`에 병합한 뒤 결과를 알린다**(사용자 결정 2026-12-23). `prod` 병합과 배포, 병합되지 않은 브랜치나 이력 삭제, 비용이 드는 일은 먼저 승인받는다.
@@ -74,18 +74,22 @@
 - 병합은 squash로만 하고 검사를 우회하지 않는다. 병합할 때 제목과 한글 본문을 직접 지정한다.
 - 비밀값과 로컬 프롬프트를 커밋하지 않는다. 로컬 `scripts/`는 커밋하지 않는다.
 - worktree는 `.worktrees/` 아래에 만들고 병합 뒤 지운다.
-- 지금은 사용자 요청으로 자동 검사와 GitHub Actions가 꺼져 있다. 로드맵 2-B에서만 만들고 켠다(ADR-0025). 손으로 돌리는 검사 명령은 유지한다.
+- PR마다 `.github/workflows/ci.yml`이 전체를 검사하고, `all-checks`가 통과해야 `dev`에 병합된다(ADR-0025). 검사를 빼거나 건너뛰게 바꾸지 않는다. 워크플로에 검사를 더하면 `all-checks`의 `needs`에도 더한다.
 
 ## 검증
 
 폴더마다 의존성을 따로 설치하고 그 폴더에서 검사한다.
 
-| 폴더                   | 명령                                    |
-| ---------------------- | --------------------------------------- |
-| 맨 위                  | `npm run format:check` (전체 포맷)      |
-| `services/web`         | `npm run check`, `npm run build`        |
-| `services/api-gateway` | `./gradlew --no-daemon build`           |
-| `contracts`            | `npm run check`, `npm run lint:openapi` |
+| 폴더                                                              | 명령                                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 맨 위                                                             | `npm run format:check` (전체 포맷)                                                               |
+| `services/web`                                                    | `npm run check`, `npm run build`                                                                 |
+| `services/api-gateway`                                            | `./gradlew --no-daemon build`                                                                    |
+| `services/auth`, `services/analysis`                              | `./gradlew --no-daemon build`, `./gradlew --no-daemon integrationTest`(Docker)                   |
+| `services/market-data`, `services/trend-data`, `services/insight` | `go test ./...`, `go test -tags integration ./...`(Docker)                                       |
+| 맨 위 (경계)                                                      | `node .github/checks/boundaries.mjs`, `node --test .github/checks/*.test.mjs`                    |
+| `infra/local`                                                     | `docker compose -f infra/local/compose.yaml up --build --wait` 뒤 `infra/local/check.sh`(Docker) |
+| `contracts`                                                       | `npm run check`, `npm run lint:openapi`                                                          |
 
 - 바꾼 것에 필요한 검사만 돌린다. 문서만 바꿨으면 `npm run format:check`로 충분하다. 빌드에 필요한 환경 변수와 나머지 명령은 각 폴더의 README에 있다.
 - 처음 실행이 실패하면 원인을 찾아 최소한으로 고치고 최대 2번 다시 시도한다. 그래도 실패하면 멈추고 명령, 시도별 실패, 확인한 원인과 추측, 고친 것, 남은 오류, 다음 방법을 보고한다.

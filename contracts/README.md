@@ -77,8 +77,11 @@
 npm ci
 npm run check           # 타입, 흐름, 이벤트, 정답 데이터
 npm run lint:openapi    # 약속서 문법
+npm run compat -- origin/dev   # 기준 브랜치와 호환되는지. Go 필요
 npm run golden:update   # 규칙을 바꿨을 때 정답 데이터를 다시 만든다
 ```
+
+`compat`은 약속서와 이벤트에서 기존 항목을 지우거나 바꾼 것을 막는다. 일부러 지울 때만 oasdiff가 출력한 줄을 `breaking-allowed.txt`에 적는다([GitHub 작업 규칙](../docs/GITHUB_WORKFLOW.md) 4절).
 
 ## 아직 넣지 않은 것
 

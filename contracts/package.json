@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint:openapi": "npx --yes @redocly/cli@2.38.0 lint */api/openapi.yaml",
+    "compat": "node tools/compat.ts",
     "golden:update": "UPDATE_GOLDEN=1 vitest run tools/golden.test.ts",
     "check": "npm run typecheck && npm run test"
   },
