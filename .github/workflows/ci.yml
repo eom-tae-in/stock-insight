@@ -94,6 +94,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: services/web/package-lock.json
+      - name: 로그인 세션 검사가 쓰는 redis-server 설치
+        run: sudo apt-get update -q && sudo apt-get install -yq redis-server
       - run: npm ci
       - run: npm run check
       - run: npm run build
