@@ -9,7 +9,7 @@
     "dev": "next dev --turbopack",
     "dev:node": "next dev --turbopack",
     "build": "next build --turbopack",
-    "gen:api": "openapi-typescript ../../contracts/auth/api/openapi.yaml -o src/server/api/auth.ts",
+    "gen:api": "openapi-typescript ../../contracts/auth/api/openapi.yaml -o src/server/api/auth.ts && prettier --write src/server/api/auth.ts",
     "start": "next start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

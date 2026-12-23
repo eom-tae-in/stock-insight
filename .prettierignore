@@ -22,6 +22,3 @@ services/web/src/server/api/
 
 # 정답 데이터 (한 행을 한 줄로 유지)
 contracts/*/testdata/
-
-# 약속서로 만든 코드 (만든 그대로 둔다)
-services/web/src/server/api/
