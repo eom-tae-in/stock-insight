@@ -1,5 +1,7 @@
 # UI-3 앱 셸 구현 보고
 
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+
 이슈: https://github.com/eom-tae-in/stock-insight/issues/32
 브랜치: `feat/32/app-shell`
 기준: `develop`의 `5ef82a9`(UI-2 PR #31 squash merge).

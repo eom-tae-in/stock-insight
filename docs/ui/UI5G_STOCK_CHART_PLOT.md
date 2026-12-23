@@ -1,5 +1,7 @@
 # UI-5g 가격/YoY 플롯
 
+> **대체됨 (2026-12-23).** 옛 화면의 구현과 검증 기록이다. 새 화면의 기준은 [화면 명세](../UI_SPEC.md)다.
+
 이슈 #50·브랜치 feat/50/stock-chart-plot. 이슈 생성 후 브랜치를 만들었다.
 담당자 eom-tae-in·enhancement. 기준 develop은 PR #49 squash
 `901a769edff98d0e081f638abe9fdcfc9921f259`다.
