@@ -11,3 +11,7 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/resources
         value: { requests: { memory: 32Mi }, limits: { memory: 128Mi } }
+      # 열쇠를 자동으로 새로 만들지 않는다. 한 번 백업한 열쇠로 모두 풀 수 있다(ADR-0035).
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value: [--key-renew-period=0]

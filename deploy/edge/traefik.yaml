@@ -1,0 +1,27 @@
+# k3s에 들어 있는 Traefik의 설정만 바꾼다.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |
+    # 클러스터 안의 cloudflared만 부른다.
+    service:
+      spec:
+        type: ClusterIP
+    # cloudflared가 적은 원래 주소와 https를 서비스에 그대로 넘긴다. 지우면 로그인 쿠키에 Secure가 붙지 않는다.
+    ports:
+      web:
+        forwardedHeaders:
+          trustedIPs: [10.42.0.0/16]
+    # 밖에서 보이는 주소가 없으므로 이름을 대신 적는다. 비어 있으면 Argo CD가 Ingress를 계속 준비 중으로 본다.
+    providers:
+      kubernetesIngress:
+        publishedService:
+          enabled: false
+        ingressEndpoint:
+          hostname: cloudflare
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { memory: 192Mi }

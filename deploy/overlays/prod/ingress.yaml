@@ -12,7 +12,7 @@ spec:
             pathType: Prefix
             backend: { service: { name: web, port: { number: 3000 } } }
 ---
-# 브라우저가 로그인하는 동안 쓰는 주소만 연다. /api와 상태 확인은 안에서만 쓴다.
+# 브라우저가 로그인하는 동안 쓰는 주소만 연다. 토큰을 받는 주소, /api, 상태 확인은 안에서만 쓴다.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -22,11 +22,46 @@ spec:
     - host: auth.example.com
       http:
         paths:
-          - path: /oauth2
+          - path: /login/oauth2/code
             pathType: Prefix
             backend: &auth { service: { name: auth, port: { number: 8080 } } }
-          - { path: /login, pathType: Prefix, backend: *auth }
-          - { path: /signup, pathType: Prefix, backend: *auth }
+          - { path: /signup, pathType: Exact, backend: *auth }
           - { path: /signup.js, pathType: Exact, backend: *auth }
-          - { path: /connect, pathType: Prefix, backend: *auth }
-          - { path: /.well-known, pathType: Prefix, backend: *auth }
+          - { path: /connect/logout, pathType: Exact, backend: *auth }
+---
+# 로그인을 시작하면 auth의 메모리와 Redis에 기록이 남는다. 한 곳에서 너무 많이 부르지 못하게 한다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: login
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: stock-insight-login-limit@kubernetescrd
+spec:
+  rules:
+    - host: auth.example.com
+      http:
+        paths:
+          - path: /oauth2/authorize
+            pathType: Exact
+            backend: { service: { name: auth, port: { number: 8080 } } }
+    - host: example.com
+      http:
+        paths:
+          - path: /api/auth/oidc/login
+            pathType: Exact
+            backend: { service: { name: web, port: { number: 3000 } } }
+---
+# 통신사는 여러 사람이 주소 하나를 같이 쓰므로 넉넉하게 둔다.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: login-limit
+spec:
+  rateLimit:
+    average: 60
+    period: 1m
+    burst: 60
+    sourceCriterion:
+      ipStrategy:
+        depth: 1 # X-Forwarded-For의 맨 뒤. Cloudflare가 적은 사용자 주소다
+        ipv6Subnet: 64
