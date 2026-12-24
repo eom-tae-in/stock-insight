@@ -2,15 +2,17 @@
 
 서비스 7개와 PostgreSQL, RabbitMQ, Redis를 k3s에 올리는 설정이다. 정한 이유는 [ADR-0034](../docs/adr/0034-deployment-details.md)에 있다.
 
-**지금 되는 것:** k3d로 이 컴퓨터에 전체를 띄우고 핵심 흐름을 확인한다. 운영 서버는 아직 없다([로드맵](../docs/ROADMAP.md) 6-A).
+**지금 되는 것:** k3d로 이 컴퓨터에 전체를 띄우고 핵심 흐름을 확인한다. Argo CD로 맞추는 것과 비밀값을 잠그는 것도 k3d에서 확인했다. **운영 서버는 아직 없고, 이미지를 올리고 버전 PR을 여는 워크플로는 실제로 돌려 보지 않았다**([로드맵](../docs/ROADMAP.md) 6-A).
 
-| 위치             | 내용                                                                     |
-| ---------------- | ------------------------------------------------------------------------ |
-| `base/`          | 로컬 k3d와 운영이 함께 쓰는 설정                                         |
-| `overlays/e2e/`  | k3d용. 가짜 소셜 로그인과 우편함, 시험용 비밀값                          |
-| `overlays/prod/` | 운영용. 주소는 도메인을 산 뒤 채운다. 이미지 버전은 `images/`에만 적는다 |
-| `k3d.yaml`       | 운영과 같은 k3s 두 대(메모리 6GB씩). k3s 버전도 여기에 적는다            |
-| `k3d.sh`         | 클러스터를 만들고 전체를 올린다                                          |
+| 위치              | 내용                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| `base/`           | 로컬 k3d와 운영이 함께 쓰는 설정                                         |
+| `overlays/e2e/`   | k3d용. 가짜 소셜 로그인과 우편함, 시험용 비밀값                          |
+| `overlays/prod/`  | 운영용. 주소는 도메인을 산 뒤 채운다. 이미지 버전은 `images/`에만 적는다 |
+| `argocd/`         | Argo CD와, Argo CD가 읽을 폴더 목록                                      |
+| `sealed-secrets/` | 잠근 비밀값을 클러스터 안에서만 푸는 프로그램                            |
+| `k3d.yaml`        | 운영과 같은 k3s 두 대(메모리 6GB씩). k3s 버전도 여기에 적는다            |
+| `k3d.sh`          | 클러스터를 만들고 전체를 올린다                                          |
 
 DB와 계정을 만드는 파일은 로컬 Compose와 같은 [`infra/postgres/init.sh`](../infra/postgres/init.sh), 가짜 소셜 로그인은 [`e2e/fake-social`](../e2e/fake-social/)을 쓴다.
 
@@ -38,3 +40,56 @@ deploy/k3d.sh down                                 # 끄고 지운다
 ```bash
 kubectl kustomize deploy/overlays/prod | node .github/checks/manifests.mjs prod
 ```
+
+## 배포되는 순서
+
+1. `dev` → `prod` PR이 병합되면 [`deploy.yml`](../.github/workflows/deploy.yml)이 배포된 커밋 뒤로 바뀐 서비스만 이미지를 만들어 GHCR에 올린다.
+2. `overlays/prod/images/`의 버전만 바꾼 PR이 `prod`로 열리고, 검사를 통과하면 자동으로 병합된다.
+3. 운영 서버의 Argo CD가 `prod` 브랜치를 읽어 새 버전을 적용한다.
+
+- 되돌리려면 2의 PR을 revert한다. 되돌린 것은 다음 `dev` → `prod` 병합 때 다시 배포되므로, 원인을 먼저 고친다.
+- `overlays/prod/images/`는 `dev`에서 고치지 않는다. 검사가 막는다. 서비스를 새로 더할 때는 이 규칙을 함께 고쳐야 한다.
+- 배포할 때 고를 것은 `node .github/checks/images.mjs changed`로 볼 수 있다.
+
+워크플로가 PR을 열려면 GitHub App이 필요하다. 만드는 순서는 [GitHub 작업 규칙 5-2절](../docs/GITHUB_WORKFLOW.md)에 있다.
+
+## 운영 비밀값
+
+공개 저장소이므로 잠근 파일(SealedSecret)만 올린다. 서비스마다 `overlays/prod/secrets/<이름>.yaml`을 만들고 `overlays/prod/kustomization.yaml`의 `resources`에 더한다. 아래 이름의 Secret이 모두 있어야 켜진다.
+
+| Secret        | 값                                                                                                                                                                                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres`    | `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `ANALYSIS_DB_PASSWORD`, `MARKET_DATA_DB_PASSWORD`, `TREND_DATA_DB_PASSWORD`, `INSIGHT_DB_PASSWORD`                                                                                                                                                   |
+| `rabbitmq`    | `PASSWORD`                                                                                                                                                                                                                                                                                    |
+| `auth`        | `DB_PASSWORD`, `SIGNING_KEY`, `WEB_CLIENT_SECRET`, `ANALYSIS_CLIENT_SECRET`, `MARKET_DATA_CLIENT_SECRET`, `TREND_DATA_CLIENT_SECRET`, `INSIGHT_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` |
+| `analysis`    | `DB_PASSWORD`, `RABBITMQ_PASSWORD`, `OIDC_CLIENT_SECRET`, `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                                                                                                                                                    |
+| `market-data` | `DB_PASSWORD`, `RABBITMQ_PASSWORD`, `OIDC_CLIENT_SECRET`, `FSC_SERVICE_KEY`                                                                                                                                                                                                                   |
+| `trend-data`  | `DB_PASSWORD`, `RABBITMQ_PASSWORD`, `OIDC_CLIENT_SECRET`, `NAVER_API_KEY_ID`, `NAVER_API_KEY`, `SERPAPI_KEY`                                                                                                                                                                                  |
+| `insight`     | `DB_PASSWORD`, `RABBITMQ_PASSWORD`, `OIDC_CLIENT_SECRET`, `ANTHROPIC_API_KEY`                                                                                                                                                                                                                 |
+| `web`         | `OIDC_CLIENT_SECRET`, `SESSION_ENCRYPTION_KEY`(64자리 16진수)                                                                                                                                                                                                                                 |
+
+- 짝이 되는 값은 같아야 한다. `postgres`의 `AUTH_DB_PASSWORD`와 `auth`의 `DB_PASSWORD`, `rabbitmq`의 `PASSWORD`와 각 서비스의 `RABBITMQ_PASSWORD`, `auth`의 `<서비스>_CLIENT_SECRET`과 그 서비스의 `OIDC_CLIENT_SECRET`이다.
+- 비밀번호는 `openssl rand -hex 24`로 만든다. 접속 주소에 그대로 들어가므로 특수 문자를 쓰지 않는다. `SIGNING_KEY`를 만드는 방법은 [auth](../services/auth/README.md)에 있다.
+- 값은 커밋하지 않는 `.env` 파일에 `이름=값`으로 적고 아래처럼 잠근다. 잠근 뒤에는 `.env`를 지운다.
+
+```bash
+kubectl create secret generic auth -n stock-insight --from-env-file=auth.env --dry-run=client -o yaml \
+  | kubeseal --controller-name sealed-secrets-controller -o yaml > deploy/overlays/prod/secrets/auth.yaml
+```
+
+- 여는 열쇠는 클러스터에만 있다. 설치한 뒤와 열쇠가 새로 생길 때(30일마다) Git 밖에 백업한다. 잃으면 비밀값을 모두 다시 만들어야 한다.
+
+```bash
+kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml > <저장소 밖의 안전한 곳>
+```
+
+## Argo CD 설치 (6-A에서 한 번)
+
+```bash
+kubectl apply --server-side -k deploy/sealed-secrets
+kubectl apply --server-side -k deploy/argocd   # 처음에는 Application을 모른다는 오류가 난다
+kubectl apply --server-side -k deploy/argocd   # 한 번 더 실행한다
+```
+
+- 두 번째부터는 Argo CD가 자신과 Sealed Secrets까지 `prod` 브랜치에 맞춘다. **`prod`에 새 구조가 병합되고 비밀값을 올린 뒤에 설치한다.** 지금 `prod`에는 옛 데모가 있다.
+- 화면은 밖에 열지 않는다. `kubectl -n argocd port-forward svc/argocd-server 8443:443`으로 보고, 첫 비밀번호는 `argocd-initial-admin-secret`에 있다.

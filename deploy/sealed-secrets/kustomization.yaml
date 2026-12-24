@@ -1,0 +1,13 @@
+# Sealed Secrets. 공개 저장소에 올린 잠근 비밀값을 클러스터 안에서만 푼다(ADR-0018).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://github.com/bitnami-labs/sealed-secrets/releases/download/v0.41.2/controller.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: sealed-secrets-controller
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { memory: 32Mi }, limits: { memory: 128Mi } }

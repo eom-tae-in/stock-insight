@@ -1,0 +1,105 @@
+# prod에 병합되면 바뀐 서비스의 이미지를 올리고, 이미지 버전을 고치는 PR을 연다(ADR-0025).
+# 그 PR이 병합되면 운영 서버의 Argo CD가 새 버전을 적용한다. 이 워크플로는 운영 서버에 접속하지 않는다.
+name: Deploy
+on:
+  push:
+    branches: [prod]
+    # 버전을 되돌린 것을 다시 배포하지 않는다.
+    paths-ignore: [deploy/overlays/prod/images/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+
+jobs:
+  changed:
+    name: 바뀐 서비스 찾기
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      services: ${{ steps.changed.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # 지금 배포된 커밋과 비교한다
+      - id: changed
+        run: |
+          services=$(node .github/checks/images.mjs changed)
+          echo "services=$services" | tee -a "$GITHUB_OUTPUT"
+
+  image:
+    name: ${{ matrix.service }} 이미지
+    needs: changed
+    if: needs.changed.outputs.services != '[]'
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.changed.outputs.services) }}
+    runs-on: ubuntu-24.04-arm # 운영 서버와 같은 ARM
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 이미지를 만들어 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          # 다시 실행했을 때 이미 올린 버전을 바꾸지 않는다.
+          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then exit 0; fi
+          docker build --tag "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            "services/$SERVICE"
+          docker push "$IMAGE"
+
+  pull-request:
+    name: 이미지 버전 PR
+    needs: [changed, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # 기본 토큰으로 만든 PR은 사람이 승인해야 검사가 시작되므로 GitHub App의 토큰을 쓴다.
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.DEPLOY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: prod
+          token: ${{ steps.app.outputs.token }}
+      # 앞의 PR이 아직 병합되지 않았어도 바뀐 서비스를 모두 다시 찾았으므로 같은 PR을 덮어쓴다.
+      - name: 버전을 고친 PR을 열고 자동 병합 켜기
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SERVICES: ${{ join(fromJSON(needs.changed.outputs.services), ' ') }}
+          BRANCH: chore/deploy-images
+        run: |
+          # shellcheck disable=SC2086
+          node .github/checks/images.mjs set "$GITHUB_SHA" $SERVICES
+          title="[CHORE] ${SERVICES// /, } 이미지 ${GITHUB_SHA::7}로 갱신"
+          body="\`prod\`의 $GITHUB_SHA 커밋으로 만든 이미지를 배포한다. 되돌리려면 이 PR을 revert한다."
+          git config user.name eom-tae-in
+          git config user.email 101633465+eom-tae-in@users.noreply.github.com
+          git switch --create "$BRANCH"
+          git commit --all --message "chore: ${SERVICES// /, } 이미지 ${GITHUB_SHA::7}로 갱신"
+          git push --force origin "$BRANCH"
+          number=$(gh pr list --base prod --head "$BRANCH" --json number --jq '.[].number')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body "$body"
+          else
+            gh pr create --base prod --head "$BRANCH" --title "$title" --body "$body" \
+              --label chore --label infra --assignee eom-tae-in
+            number=$(gh pr list --base prod --head "$BRANCH" --json number --jq '.[].number')
+          fi
+          gh pr merge "$number" --auto --squash --delete-branch \
+            --subject "$title (#$number)" --body "$body"

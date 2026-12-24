@@ -15,7 +15,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: 검사 범위
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kind: ${{ steps.scope.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD^1이 합쳐질 브랜치의 지금 커밋이다
+      # 이미지 버전만 바꾼 prod PR이면 images, 나머지는 all이다. 이미지 버전을 고치면 안 되는 PR은 실패한다.
+      - id: scope
+        env:
+          BASE: ${{ github.base_ref || github.ref_name }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          kind=$(node .github/checks/images.mjs scope "$BASE" "$HEAD" HEAD^1)
+          echo "kind=$kind" | tee -a "$GITHUB_OUTPUT"
+
   repository:
+    needs: scope
+    if: needs.scope.outputs.kind == 'all'
     name: 포맷, 경계, DB 변경 파일
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -40,9 +61,13 @@ jobs:
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
   deploy-config:
+    needs: scope
     name: 배포 설정
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read # 이미지가 올라와 있는지 본다
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -53,14 +78,27 @@ jobs:
       - name: 쿠버네티스 규격과 우리 규칙
         shell: bash
         run: |
-          for overlay in e2e prod; do
-            kubectl kustomize "deploy/overlays/$overlay" > "$RUNNER_TEMP/$overlay.yaml"
-            docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 \
-              -strict -summary -kubernetes-version 1.37.0 - < "$RUNNER_TEMP/$overlay.yaml"
-            node .github/checks/manifests.mjs "$overlay" < "$RUNNER_TEMP/$overlay.yaml"
+          for folder in overlays/e2e overlays/prod argocd sealed-secrets; do
+            kubectl kustomize "deploy/$folder" > "$RUNNER_TEMP/rendered.yaml"
+            # Argo CD와 Sealed Secrets가 더한 종류는 공개된 규격이 없어 건너뛴다.
+            docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary \
+              -ignore-missing-schemas -kubernetes-version 1.37.0 - < "$RUNNER_TEMP/rendered.yaml"
+            node .github/checks/manifests.mjs "${folder##*/}" < "$RUNNER_TEMP/rendered.yaml"
+          done
+      - name: 배포할 이미지가 GHCR에 있는지 확인
+        if: needs.scope.outputs.kind == 'images'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          node .github/checks/images.mjs list | grep -v ':none$' | while read -r image; do
+            docker manifest inspect "$image" > /dev/null
+            echo "있음 $image"
           done
 
   contracts:
+    needs: scope
+    if: needs.scope.outputs.kind == 'all'
     name: 약속서
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -102,6 +140,8 @@ jobs:
           fi
 
   web:
+    needs: scope
+    if: needs.scope.outputs.kind == 'all'
     name: web
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -124,6 +164,8 @@ jobs:
       - run: npm run build
 
   java:
+    needs: scope
+    if: needs.scope.outputs.kind == 'all'
     name: ${{ matrix.service }}
     strategy:
       fail-fast: false
@@ -134,6 +176,8 @@ jobs:
       service: ${{ matrix.service }}
 
   go:
+    needs: scope
+    if: needs.scope.outputs.kind == 'all'
     name: ${{ matrix.service }}
     strategy:
       fail-fast: false
@@ -144,6 +188,8 @@ jobs:
       service: ${{ matrix.service }}
 
   stack:
+    needs: scope
+    if: needs.scope.outputs.kind == 'all'
     name: 전체 실행과 DB 경계
     runs-on: ubuntu-24.04-arm # 운영 서버와 같은 ARM
     timeout-minutes: 30
@@ -227,13 +273,19 @@ jobs:
   all-checks:
     name: all-checks
     if: always()
-    needs: [repository, deploy-config, contracts, web, java, go, stack]
+    needs: [scope, repository, deploy-config, contracts, web, java, go, stack]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # 이미지 버전만 바꾼 PR은 dev → prod PR에서 이미 한 검사를 건너뛴다. 그 밖에는 건너뛴 것도 실패다.
       - name: 하나라도 성공이 아니면 실패
         env:
+          KIND: ${{ needs.scope.outputs.kind }}
+          REQUIRED: ${{ needs.scope.result }} ${{ needs.deploy-config.result }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+          echo "$KIND: $RESULTS"
+          for result in $REQUIRED; do [ "$result" = success ] || exit 1; done
+          for result in $RESULTS; do
+            [ "$result" = success ] || { [ "$KIND" = images ] && [ "$result" = skipped ]; } || exit 1
+          done

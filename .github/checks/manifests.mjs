@@ -6,12 +6,16 @@ import { parseAllDocuments } from 'yaml'
 
 const WORKLOADS = ['Deployment', 'StatefulSet', 'DaemonSet', 'Job', 'CronJob']
 
-/** 위반을 문장 목록으로 돌려준다. 운영 설정이면 공개 저장소에 비밀값을 그대로 적었는지도 본다. */
+/** 위반을 문장 목록으로 돌려준다. 운영에 쓰는 설정이면 비밀값을 그대로 적었는지도 본다. */
 export function findProblems(resources, { production = false } = {}) {
   const problems = []
   for (const resource of resources) {
     const name = `${resource.kind}/${resource.metadata.name}`
-    if (production && resource.kind === 'Secret')
+    if (
+      production &&
+      resource.kind === 'Secret' &&
+      (resource.data || resource.stringData)
+    )
       problems.push(`${name}: 운영 비밀값은 SealedSecret으로만 올린다`)
     if (!WORKLOADS.includes(resource.kind)) continue
     const spec = resource.spec.jobTemplate?.spec ?? resource.spec
@@ -28,6 +32,8 @@ export function findProblems(resources, { production = false } = {}) {
       if (!container.resources?.requests?.memory) report('메모리 요청이 없다')
     }
 
+    // Argo CD 같은 외부 프로그램은 자기 비밀값을 여럿이 나눠 쓴다.
+    if (resource.metadata.namespace !== 'stock-insight') continue
     for (const secret of secretsOf(pod, containers))
       // e2e의 Secret 이름에는 내용의 해시가 붙는다.
       if (secret.replace(/-[a-z0-9]{10}$/, '') !== resource.metadata.name)
@@ -57,7 +63,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   })
   if (!resources.length) throw new Error('배포 설정이 비어 있다')
   const problems = findProblems(resources, {
-    production: process.argv[2] === 'prod',
+    production: process.argv[2] !== 'e2e',
   })
   for (const problem of problems) console.error(problem)
   if (problems.length) process.exit(1)
