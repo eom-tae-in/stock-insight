@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app.kubernetes.io/name: api-gateway
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels:
+    app.kubernetes.io/component: service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: stock-insight/api-gateway
+          env:
+            - name: OIDC_ISSUER
+              valueFrom: { configMapKeyRef: { name: site, key: AUTH_ORIGIN } }
+            - name: OIDC_JWKS_URI
+              value: http://auth:8080/oauth2/jwks
+            - name: REDIS_URL
+              value: redis://redis:6379
+            - name: AUTH_URL
+              value: http://auth:8080
+            - name: ANALYSIS_URL
+              value: http://analysis:8080
+            - name: MARKET_DATA_URL
+              value: http://market-data:8080
+            - name: TREND_DATA_URL
+              value: http://trend-data:8080
+            - name: INSIGHT_URL
+              value: http://insight:8080
+          ports:
+            - containerPort: 8080
+          # CPU 1개인 서버에서 여럿이 함께 켜지면 오래 걸린다.
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 3
+            failureThreshold: 100
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 448Mi }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

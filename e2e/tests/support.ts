@@ -8,19 +8,60 @@ const AUTH = 'http://localhost:8081'
 const GATEWAY = 'http://localhost:8080'
 const CALLBACK = 'http://localhost:3000/api/auth/oidc/callback'
 
-export function compose(...args: string[]) {
-  return execFileSync(
-    'docker',
-    ['compose', '-f', '../infra/local/compose.yaml', ...args],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
-  ).trim()
+// 자동 검사는 k3d(deploy/k3d.sh), 로컬은 Compose에 띄운다. 어디에 띄웠는지는 E2E_TARGET으로 정한다.
+const K3D = process.env.E2E_TARGET === 'k3d'
+
+function run(command: string, args: string[]) {
+  return execFileSync(command, args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
+}
+
+const compose = (...args: string[]) =>
+  run('docker', ['compose', '-f', '../infra/local/compose.yaml', ...args])
+
+const kubectl = (...args: string[]) =>
+  run('kubectl', [
+    ...['--context', 'k3d-stock-insight', '-n', 'stock-insight'],
+    ...args,
+  ])
+
+const workload = (service: string) =>
+  `${['postgres', 'rabbitmq'].includes(service) ? 'statefulset' : 'deployment'}/${service}`
+
+/** 서비스가 떠 있는 컨테이너 안에서 명령을 실행한다. */
+export function exec(service: string, ...command: string[]) {
+  return K3D
+    ? kubectl('exec', workload(service), '--', ...command)
+    : compose('exec', '-T', service, ...command)
+}
+
+/** 서비스를 끄고 완전히 꺼질 때까지 기다린다. */
+export function stop(service: string) {
+  if (!K3D) return compose('stop', service)
+  kubectl('scale', workload(service), '--replicas=0')
+  return kubectl(
+    ...['wait', 'pod', '--for=delete', '--timeout=60s'],
+    ...['-l', `app.kubernetes.io/name=${service}`]
+  )
+}
+
+export function start(service: string) {
+  return K3D
+    ? kubectl('scale', workload(service), '--replicas=1')
+    : compose('start', service)
+}
+
+export function restart(service: string) {
+  return K3D
+    ? kubectl('rollout', 'restart', workload(service))
+    : compose('restart', service)
 }
 
 export function sql(database: string, query: string) {
-  return compose(
-    ...['exec', '-T', 'postgres', 'psql', '-U', 'postgres'],
-    ...['-d', database, '-v', 'ON_ERROR_STOP=1', '-qAtc', query]
-  )
+  const options = ['-d', database, '-v', 'ON_ERROR_STOP=1', '-qAtc', query]
+  return exec('postgres', 'psql', '-U', 'postgres', ...options)
 }
 
 export async function approve(page: Page, id: string, email = '') {

@@ -1,0 +1,54 @@
+# 로컬 k3d(overlays/e2e)와 운영(overlays/prod)이 함께 쓰는 설정.
+# 비밀값(Secret), 주소(ConfigMap site), 이미지 버전은 overlay가 넣는다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: stock-insight
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - rabbitmq.yaml
+  - redis.yaml
+  - network.yaml
+  - auth.yaml
+  - analysis.yaml
+  - market-data.yaml
+  - trend-data.yaml
+  - insight.yaml
+  - api-gateway.yaml
+  - web.yaml
+  - ../../infra/postgres # DB와 계정을 만드는 init.sh
+patches:
+  # 모든 파드: 쿠버네티스 API 권한을 주지 않고, 다른 서비스의 주소를 환경 변수로 넣지 않는다.
+  - target:
+      kind: Deployment|StatefulSet
+    patch: |
+      - op: add
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false
+      - op: add
+        path: /spec/template/spec/enableServiceLinks
+        value: false
+  # 우리 서비스: root로 실행하지 않고 파일을 고치지 못하게 한다.
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component=service
+    patch: |
+      - op: add
+        path: /spec/revisionHistoryLimit
+        value: 3
+      - op: add
+        path: /spec/template/spec/securityContext
+        value:
+          runAsNonRoot: true
+          seccompProfile: { type: RuntimeDefault }
+      - op: add
+        path: /spec/template/spec/containers/0/securityContext
+        value:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+      # 새 요청이 오지 않게 된 뒤에 끈다.
+      - op: add
+        path: /spec/template/spec/containers/0/lifecycle
+        value:
+          preStop: { sleep: { seconds: 5 } }

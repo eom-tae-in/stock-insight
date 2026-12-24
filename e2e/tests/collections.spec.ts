@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { compose, sql, User } from './support'
+import { exec, restart, sql, start, stop, User } from './support'
 
 // 카드를 저장하고 지운 것이 수집 서비스까지 빠짐없이 가는지 본다. 화면을 거치지 않고 api-gateway를 바로 부른다.
 // RabbitMQ를 멈추고 DB를 들여다보므로 로컬과 자동 검사에서만 쓴다.
@@ -18,10 +18,8 @@ const waiting = () =>
   sql('analysis', 'select count(*) from outbox where published_at is null')
 
 function unprocessed() {
-  const queues = compose(
-    ...['exec', '-T', 'rabbitmq', 'rabbitmqctl', '-q'],
-    ...['list_queues', 'name', 'messages']
-  )
+  const command = ['rabbitmqctl', '-q', 'list_queues', 'name', 'messages']
+  const queues = exec('rabbitmq', ...command)
   return ['market-data', 'trend-data'].map(
     name =>
       queues
@@ -97,7 +95,7 @@ test('저장하고 지운 것이 RabbitMQ가 멈춰도 수집 서비스에 간�
 
   let single: { card_id: string }
   await test.step('RabbitMQ가 멈춘 동안 저장하고 지운다', async () => {
-    compose('stop', 'rabbitmq')
+    stop('rabbitmq')
     try {
       single = await save({
         collection: 'KEYWORDS',
@@ -108,7 +106,7 @@ test('저장하고 지운 것이 RabbitMQ가 멈춰도 수집 서비스에 간�
       expect((await user.send('DELETE', path)).status).toBe(204)
       expect(Number(waiting())).toBeGreaterThanOrEqual(3)
     } finally {
-      compose('start', 'rabbitmq')
+      start('rabbitmq')
     }
     await expect.poll(() => inTrend(single.card_id), slow).toBe(`${second} t 1`)
     await expect.poll(() => inTrend(pair.card_id), slow).toBe(`${first} f 2`)
@@ -136,7 +134,7 @@ test('저장하고 지운 것이 RabbitMQ가 멈춰도 수집 서비스에 간�
       'trend_data',
       `delete from subscriptions where subscription_id = '${single.card_id}'`
     )
-    compose('restart', 'trend-data') // 켤 때 한 번 비교한다
+    restart('trend-data') // 켤 때 한 번 비교한다
     await expect.poll(() => inTrend(single.card_id), slow).toBe(`${second} t 1`)
   })
 })

@@ -9,7 +9,7 @@
 
 ## 결정
 
-- 우리 서비스는 Kustomize(`base/`, `overlays/`), RabbitMQ 같은 외부 구성요소는 Helm으로 정의한다.
+- 우리 서비스는 Kustomize(`base/`, `overlays/`), RabbitMQ 같은 외부 구성요소는 Helm으로 정의한다. (RabbitMQ는 [ADR-0034](./0034-deployment-details.md)에서 Kustomize로 바꿈)
 - Argo CD가 `prod` 브랜치의 `deploy/`를 읽어 클러스터를 맞춘다. kubectl은 확인할 때만 쓴다.
 - 운영 비밀값은 Sealed Secrets로 잠근 파일만 올린다. 여는 열쇠는 클러스터와 Git 밖에 백업하고, 열쇠가 새로 생길 때마다 다시 백업한다.
 - CI 비밀값은 GitHub Secrets, 로컬은 커밋하지 않는 `.env`에 둔다.

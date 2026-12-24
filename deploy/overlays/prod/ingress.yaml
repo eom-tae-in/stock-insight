@@ -1,0 +1,32 @@
+# 밖에서는 web과 auth만 열린다. api-gateway는 web만 부른다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+spec:
+  rules:
+    - host: example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: web, port: { number: 3000 } } }
+---
+# 브라우저가 로그인하는 동안 쓰는 주소만 연다. /api와 상태 확인은 안에서만 쓴다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: auth
+spec:
+  rules:
+    - host: auth.example.com
+      http:
+        paths:
+          - path: /oauth2
+            pathType: Prefix
+            backend: &auth { service: { name: auth, port: { number: 8080 } } }
+          - { path: /login, pathType: Prefix, backend: *auth }
+          - { path: /signup, pathType: Prefix, backend: *auth }
+          - { path: /signup.js, pathType: Exact, backend: *auth }
+          - { path: /connect, pathType: Prefix, backend: *auth }
+          - { path: /.well-known, pathType: Prefix, backend: *auth }

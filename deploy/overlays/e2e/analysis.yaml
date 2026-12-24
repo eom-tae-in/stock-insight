@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analysis
+spec:
+  template:
+    spec:
+      containers:
+        - name: analysis
+          env:
+            - name: SMTP_PORT
+              value: '1025'
+            - name: SMTP_STARTTLS
+              value: 'false'
+            - name: WEEKLY_MAIL_SCHEDULE
+              value: '*/5 * * * * *' # 요일과 상관없이 5초마다 보낼 것을 찾는다

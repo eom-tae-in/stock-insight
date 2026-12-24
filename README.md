@@ -123,6 +123,7 @@ stock-insight/
 │   ├── trend-data/
 │   └── insight/
 ├── contracts/        # 서비스의 API·이벤트 약속서와 지표 정답 데이터
+├── deploy/           # k3s 배포 설정과 k3d로 전체를 띄우는 방법
 ├── infra/            # 로컬에서 전체를 띄우는 Compose, DB와 계정을 만드는 파일
 ├── e2e/              # 전체를 띄워 핵심 흐름을 확인하는 검사
 └── docs/             # 새 제품의 기준 문서

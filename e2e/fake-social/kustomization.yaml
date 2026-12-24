@@ -1,0 +1,9 @@
+# 가짜 Google, 카카오, 네이버를 k3d에 띄운다. deploy/overlays/e2e가 쓴다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - fake-social.yaml
+configMapGenerator:
+  - name: fake-social
+    files:
+      - server.mjs

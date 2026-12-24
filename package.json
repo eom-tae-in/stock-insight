@@ -15,7 +15,8 @@
     "lint-staged": "^16.1.6",
     "prettier": "~3.8.1",
     "prettier-plugin-tailwindcss": "^0.6.14",
-    "tailwindcss": "^4"
+    "tailwindcss": "^4",
+    "yaml": "2.9.1"
   },
   "lint-staged": {
     "*.{js,jsx,mjs,ts,tsx,json,css,md,yaml,yml}": "prettier --write"

@@ -1,0 +1,26 @@
+# 운영에 떠 있는 이미지 버전만 적는다. prod 브랜치의 자동 PR만 고친다(ADR-0025).
+# none은 아직 한 번도 배포하지 않았다는 뜻이다.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  - name: stock-insight/web
+    newName: ghcr.io/eom-tae-in/stock-insight/web
+    newTag: none
+  - name: stock-insight/api-gateway
+    newName: ghcr.io/eom-tae-in/stock-insight/api-gateway
+    newTag: none
+  - name: stock-insight/auth
+    newName: ghcr.io/eom-tae-in/stock-insight/auth
+    newTag: none
+  - name: stock-insight/analysis
+    newName: ghcr.io/eom-tae-in/stock-insight/analysis
+    newTag: none
+  - name: stock-insight/market-data
+    newName: ghcr.io/eom-tae-in/stock-insight/market-data
+    newTag: none
+  - name: stock-insight/trend-data
+    newName: ghcr.io/eom-tae-in/stock-insight/trend-data
+    newTag: none
+  - name: stock-insight/insight
+    newName: ghcr.io/eom-tae-in/stock-insight/insight
+    newTag: none

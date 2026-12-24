@@ -1,0 +1,91 @@
+# k3d에서 핵심 흐름을 확인할 때만 쓴다. 소셜 로그인과 메일은 가짜이고 비밀값은 시험용이다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: stock-insight
+resources:
+  - ../../base
+  - ../../../e2e/fake-social
+  - mailpit.yaml
+images:
+  - { name: stock-insight/web, newTag: local }
+  - { name: stock-insight/api-gateway, newTag: local }
+  - { name: stock-insight/auth, newTag: local }
+  - { name: stock-insight/analysis, newTag: local }
+  - { name: stock-insight/market-data, newTag: local }
+  - { name: stock-insight/trend-data, newTag: local }
+  - { name: stock-insight/insight, newTag: local }
+configMapGenerator:
+  - name: site
+    literals:
+      - WEB_ORIGIN=http://localhost:3000
+      - AUTH_ORIGIN=http://localhost:8081
+      - SMTP_HOST=mailpit
+      - MAIL_FROM=no-reply@example.com
+secretGenerator:
+  - name: postgres
+    literals:
+      - POSTGRES_PASSWORD=local-only
+      - AUTH_DB_PASSWORD=local-auth
+      - ANALYSIS_DB_PASSWORD=local-analysis
+      - MARKET_DATA_DB_PASSWORD=local-market-data
+      - TREND_DATA_DB_PASSWORD=local-trend-data
+      - INSIGHT_DB_PASSWORD=local-insight
+  - name: rabbitmq
+    literals:
+      - PASSWORD=local-only
+  - name: auth
+    literals:
+      - DB_PASSWORD=local-auth
+      - SIGNING_KEY=
+      - WEB_CLIENT_SECRET=local-web
+      - ANALYSIS_CLIENT_SECRET=local-analysis
+      - MARKET_DATA_CLIENT_SECRET=local-market-data
+      - TREND_DATA_CLIENT_SECRET=local-trend-data
+      - INSIGHT_CLIENT_SECRET=local-insight
+      - GOOGLE_CLIENT_ID=fake
+      - GOOGLE_CLIENT_SECRET=fake
+      - KAKAO_CLIENT_ID=fake
+      - KAKAO_CLIENT_SECRET=fake
+      - NAVER_CLIENT_ID=fake
+      - NAVER_CLIENT_SECRET=fake
+  - name: analysis
+    literals:
+      - DB_PASSWORD=local-analysis
+      - RABBITMQ_PASSWORD=local-only
+      - OIDC_CLIENT_SECRET=local-analysis
+  - name: market-data
+    literals:
+      - DB_PASSWORD=local-market-data
+      - RABBITMQ_PASSWORD=local-only
+      - OIDC_CLIENT_SECRET=local-market-data
+  - name: trend-data
+    literals:
+      - DB_PASSWORD=local-trend-data
+      - RABBITMQ_PASSWORD=local-only
+      - OIDC_CLIENT_SECRET=local-trend-data
+  - name: insight
+    literals:
+      - DB_PASSWORD=local-insight
+      - RABBITMQ_PASSWORD=local-only
+      - OIDC_CLIENT_SECRET=local-insight
+  - name: web
+    literals:
+      - OIDC_CLIENT_SECRET=local-web
+      - SESSION_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000
+patches:
+  - path: auth.yaml
+  - path: analysis.yaml
+  - path: web.yaml
+  # 브라우저와 검사가 localhost로 바로 접속하게 한다. 포트는 deploy/k3d.yaml이 잇는다.
+  - target: { kind: Service, name: web }
+    patch: |
+      - { op: add, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30000 }
+  - target: { kind: Service, name: api-gateway }
+    patch: |
+      - { op: add, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30080 }
+  - target: { kind: Service, name: auth }
+    patch: |
+      - { op: add, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30081 }
