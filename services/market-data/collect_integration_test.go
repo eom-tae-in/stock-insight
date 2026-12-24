@@ -406,7 +406,14 @@ func testUSSymbols(t *testing.T, db *pgxpool.Pool) {
 		"BRK.B BRK-B NYSE STOCK, DDS DDS TXSE STOCK, ET ET NYSE STOCK, MINT MINT NYSE_ARCA ETF, NEWX NEWX OTHER STOCK, " +
 		"SH SH NYSE_ARCA ETF X, SPY SPY NYSE_ARCA ETF, VXX VXX CBOE ETN"
 	expect(t, db, list, want)
-	expect(t, db, "SELECT name FROM instruments WHERE ticker = 'AAPL'", "Apple Inc.")
+	expect(t, db, "SELECT name FROM instruments WHERE ticker = 'AAPL'", "애플")
+	// 한글 이름이 있는 종목은 한글과 영문 어느 쪽으로도 맨 앞에 나온다.
+	for text, first := range map[string]string{"애플": "AAPL", "apple": "AAPL", "버크셔 해서웨이": "BRK.B", "berkshire": "BRK.B", "dillard": "DDS"} {
+		found, err := (&store.Store{DB: db}).Search(t.Context(), text, 10)
+		if err != nil || len(found) == 0 || found[0].Ticker != first {
+			t.Errorf("%q: %v, %v", text, found, err)
+		}
+	}
 
 	// 끊긴 파일이나 갑자기 줄어든 목록으로 종목을 지우지 않는다.
 	files["/nasdaqlisted.txt"] = nasdaqListed[:300]
