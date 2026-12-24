@@ -12,6 +12,7 @@ import type {
   Collection,
   CollectionState,
   DailyQuota,
+  Evidence,
   InterestConditions,
   InterestKey,
   InterestSeries,
@@ -25,7 +26,7 @@ import type {
   Usage,
 } from '@/lib/types'
 import { isInterestKey } from '@/lib/series'
-import { api, queryString } from './client'
+import { api, ApiError, queryString } from './client'
 import { batchLoader } from './batch'
 
 const MINUTE = 60_000
@@ -127,6 +128,30 @@ export function useSeriesList(keys: readonly string[], interval: Interval) {
   })
 }
 
+const combineSeries = (
+  results: readonly {
+    readonly data?: AnySeries
+    readonly error: Error | null
+  }[]
+) => ({
+  data: results.map(result => result.data),
+  errors: results.map(result => result.error),
+})
+
+/** 여러 시계열. 내용이 그대로면 `data`도 같은 배열이라 차트를 다시 그리지 않는다. */
+export function useSeriesSet(keys: readonly string[], interval: Interval) {
+  const client = useQueryClient()
+  const result = useQueries({
+    queries: keys.map(key => seriesOptions(key, interval, true)),
+    combine: combineSeries,
+  })
+  return {
+    ...result,
+    refetch: () =>
+      client.refetchQueries({ queryKey: ['series'], type: 'active' }),
+  }
+}
+
 export function usePriceSeries(
   key: string | undefined,
   interval: Interval = 'week',
@@ -213,6 +238,53 @@ export function useRelations(cards: readonly Card[] | undefined) {
       return pair ? relations.get(pairId(pair)) : undefined
     },
   }
+}
+
+/** 한 쌍의 관계. 카드로 저장하지 않은 쌍도 볼 수 있다. */
+export function usePairRelation(pair: Pair | null) {
+  return useQuery({
+    queryKey: ['relation', pair && pairId(pair)],
+    queryFn: async ({ signal }) => {
+      const [item] = pair ? await lookupRelations([pair], signal) : []
+      return item?.relation ?? null
+    },
+    enabled: pair !== null,
+    staleTime: SERIES_STALE,
+    refetchInterval: ({ state }) =>
+      state.data === null
+        ? state.dataUpdateCount < 20
+          ? 5_000
+          : 30_000
+        : false,
+  })
+}
+
+export type EvidenceConditions = {
+  readonly from?: string
+  readonly to?: string
+  readonly return_basis: Evidence['return_basis']
+}
+
+export function useEvidence(pair: Pair, conditions: EvidenceConditions) {
+  return useQuery({
+    queryKey: ['evidence', pairId(pair), conditions],
+    queryFn: ({ signal }) =>
+      api<Evidence>(
+        `/relations/evidence${queryString({ ...pair, ...conditions })}`,
+        { signal }
+      ),
+    staleTime: SERIES_STALE,
+    placeholderData: previous => previous,
+    retry: (count, error) =>
+      count < 2 && !(error instanceof ApiError && error.status < 500),
+  })
+}
+
+/** 차트를 열었다고 알린다. 실패해도 화면에는 영향이 없다. */
+export function recordViews(series_keys: readonly string[]) {
+  api('/series-views', { method: 'POST', body: { series_keys } }).catch(
+    () => undefined
+  )
 }
 
 export function useStockSearch(q: string, limit = 10) {

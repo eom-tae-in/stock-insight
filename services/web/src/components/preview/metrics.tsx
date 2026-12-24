@@ -5,7 +5,6 @@ import { MetricCard } from './metric-card'
 /** 주 단위 시계열의 마지막 값으로 만든다. 계산은 데이터를 가진 서비스가 끝내서 준다. */
 export function PriceMetrics({ series }: { readonly series: PriceSeries }) {
   const last = series.points.at(-1)
-  const gap = last?.gap_percent ?? null
   const yoy = last?.yoy_percent ?? null
   return (
     <>
@@ -22,15 +21,7 @@ export function PriceMetrics({ series }: { readonly series: PriceSeries }) {
             : '최근 13주 종가 평균'
         }
       />
-      <MetricCard
-        label="13주선 괴리"
-        value={gap === null ? null : formatPercent(gap)}
-        note={
-          gap === null
-            ? '상장한 지 13주가 안 됐어요'
-            : `13주 평균보다 ${Math.abs(gap).toFixed(1)}% ${gap >= 0 ? '위' : '아래'}`
-        }
-      />
+      <PriceGap series={series} />
       <MetricCard
         label="주가 52주 YoY"
         value={yoy === null ? null : formatPercent(yoy)}
@@ -42,6 +33,27 @@ export function PriceMetrics({ series }: { readonly series: PriceSeries }) {
         }
       />
     </>
+  )
+}
+
+export function PriceGap({
+  series,
+  label = '13주선 괴리',
+}: {
+  readonly series: PriceSeries
+  readonly label?: string
+}) {
+  const gap = series.points.at(-1)?.gap_percent ?? null
+  return (
+    <MetricCard
+      label={label}
+      value={gap === null ? null : formatPercent(gap)}
+      note={
+        gap === null
+          ? '상장한 지 13주가 안 됐어요'
+          : `13주 평균보다 ${Math.abs(gap).toFixed(1)}% ${gap >= 0 ? '위' : '아래'}`
+      }
+    />
   )
 }
 

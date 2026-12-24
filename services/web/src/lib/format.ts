@@ -14,6 +14,15 @@ export function formatPrice(value: number, currency: Currency): string {
   return dollar.format(value)
 }
 
+/** 좁은 화면의 축. 10만처럼 줄여 쓴다. */
+export function formatAxisPrice(value: number, currency: Currency): string {
+  if (currency !== 'KRW' || value < 10_000)
+    return currency === 'USD' && value >= 10
+      ? `$${Math.round(value)}`
+      : formatPrice(value, currency)
+  return `${Math.round(value / 1_000) / 10}만`
+}
+
 export function formatPercent(value: number, digits = 1): string {
   const rounded = Number(value.toFixed(digits))
   return `${rounded > 0 ? '+' : ''}${rounded.toFixed(digits)}%`

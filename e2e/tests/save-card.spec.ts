@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { addInterest, addMarket } from './sample-data'
-import { signUp } from './support'
+import { interestKey, signUp } from './support'
 
 // contracts/flows/2-save-card.yaml을 화면에서 따라간다. 주가와 관심도는 지어낸 값이다.
 
@@ -14,9 +14,7 @@ test('검색해서 고르고, 짝을 지어 저장하고, 지운다', async ({ p
   await expect(page.getByText('아직 저장한 종목이 없어요')).toBeVisible()
 
   addMarket(id)
-  const query = new URLSearchParams({ provider: 'NAVER', keyword })
-  const resolved = await page.request.get(`/api/v1/interest-keys?${query}`)
-  addInterest(id, (await resolved.json()).series_key)
+  addInterest(id, await interestKey(page, keyword))
 
   await test.step('⌘K로 종목을 찾아 저장 전 화면을 본다', async () => {
     await page.keyboard.press('ControlOrMeta+k')
@@ -70,10 +68,9 @@ test('상대 없이 저장한 카드에 나중에 짝을 붙인다', async ({ pa
   const keyword = `단독 ${id}`
   await signUp(page)
   addMarket(id)
-  const query = new URLSearchParams({ provider: 'NAVER', keyword })
-  const resolved = await page.request.get(`/api/v1/interest-keys?${query}`)
-  addInterest(id, (await resolved.json()).series_key)
+  addInterest(id, await interestKey(page, keyword))
 
+  const query = new URLSearchParams({ provider: 'NAVER', keyword })
   await page.goto(`/preview/keyword?${query}`)
   await page.getByRole('button', { name: '내 키워드에 저장' }).click()
   await page.getByRole('button', { name: '종목 없이 저장' }).click()

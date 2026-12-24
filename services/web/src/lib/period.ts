@@ -22,6 +22,11 @@ export function monthsBefore(date: string, months: number): string {
   return iso(new Date(Date.UTC(year, month - 1 - months, Math.min(day, last))))
 }
 
+export type Bounds = DateRange
+
+export const addDays = (date: string, days: number) =>
+  iso(new Date(Date.parse(date) + days * 86_400_000))
+
 export function periodRange(period: Period, end = today()): DateRange {
   if (typeof period === 'object') return period
   const { months } = PERIODS.find(item => item.id === period) ?? PERIODS[4]
