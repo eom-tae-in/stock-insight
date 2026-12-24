@@ -2,6 +2,7 @@ package com.stockinsight.gateway;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationResult;
@@ -25,6 +26,9 @@ public class GatewaySecurity {
             .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
             .authorizeExchange(auth -> auth
                 .pathMatchers("/actuator/health/**").permitAll()
+                // 메일의 링크는 로그인하지 않은 기기에서도 연다. analysis가 메일에 넣은 값을 확인한다.
+                .pathMatchers(HttpMethod.POST, "/api/v1/weekly-mail/confirmation", "/api/v1/weekly-mail/unsubscription")
+                .permitAll()
                 // 뒤의 서비스도 다시 확인한다.
                 .pathMatchers("/api/v1/admin/**").access((login, context) -> login.map(GatewaySecurity::isAdmin))
                 // 서비스 토큰(scope=internal)은 사용자가 아니므로 이 입구를 쓰지 못한다.

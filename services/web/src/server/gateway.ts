@@ -17,6 +17,7 @@ const PUBLIC_RESOURCES: ReadonlySet<string> = new Set([
   'notices',
   'popular',
   'evidence-default',
+  'weekly-mail',
   'stocks',
   'price-series',
   'interest-keys',

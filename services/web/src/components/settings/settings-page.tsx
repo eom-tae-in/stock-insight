@@ -1,5 +1,5 @@
 'use client'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
 import { LOGOUT_FORM } from '@/components/layout/app-shell'
 import { PageTitle } from '@/components/layout/page-title'
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { useAccount } from '@/lib/api/queries'
 import { PROVIDER_NAMES } from '@/lib/account'
+import { Setting } from './setting'
+import { WeeklyMailSetting } from './weekly-mail-setting'
 import { WithdrawDialog } from './withdraw-dialog'
 
 const THEMES = [
@@ -24,6 +26,7 @@ export function SettingsPage() {
     <div className="mx-auto flex max-w-[720px] flex-col gap-4">
       <PageTitle text="설정" />
       <h1 className="text-2xl leading-8 font-semibold">설정</h1>
+      <WeeklyMailSetting />
       <ThemeSetting />
       <AccountSetting />
       <Setting title="탈퇴" description="카드와 설정을 모두 지워요">
@@ -34,30 +37,6 @@ export function SettingsPage() {
       <LegalLinks className="mt-4" />
       {withdrawing && <WithdrawDialog onClose={() => setWithdrawing(false)} />}
     </div>
-  )
-}
-
-function Setting({
-  title,
-  description,
-  children,
-}: {
-  readonly title: string
-  readonly description?: string
-  readonly children: ReactNode
-}) {
-  return (
-    <section className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border p-5 max-md:p-4">
-      <div className="min-w-0">
-        <h2 className="text-[15px] leading-6 font-semibold">{title}</h2>
-        {description && (
-          <p className="text-text-secondary text-[13px] leading-5 break-all">
-            {description}
-          </p>
-        )}
-      </div>
-      {children}
-    </section>
   )
 }
 

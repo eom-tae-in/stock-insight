@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { shortDate } from '@/lib/format'
 import { addDays } from '@/lib/period'
 import { ChangeCard } from './change-card'
+import { MailOffer } from './mail-offer'
 import { Popular } from './popular'
 import { useWeeklyChanges } from './use-weekly-changes'
 
@@ -63,6 +64,7 @@ export function HomePage() {
               </div>
             )}
           </section>
+          {cards && <MailOffer />}
         </>
       )}
       <Popular />

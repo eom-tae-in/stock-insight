@@ -67,3 +67,20 @@ export function addInterest(id: string, key: string) {
        from added`
   )
 }
+
+/** 최근 13주의 관심도는 세 배로 올리고, 마지막 두 주의 주가는 반으로 내린다. */
+export function moveThisWeek(id: string, key: string) {
+  sql(
+    'trend_data',
+    `update revisions set "values" = (
+       select array_agg(case when n > cardinality("values") - 100 then value else value / 3 end order by n)
+       from unnest("values") with ordinality made (value, n)
+     ) where series_id = (select id from series where series_key = '${key}')`
+  )
+  sql(
+    'market_data',
+    `update prices set open = open / 2, high = high / 2, low = low / 2, close = close / 2
+     where date > current_date - 14
+       and instrument_id = (select id from instruments where ticker = '${id}-0')`
+  )
+}

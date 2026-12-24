@@ -197,6 +197,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weekly-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 주간 요약 메일 설정 */
+        get: operations["getWeeklyMail"];
+        /**
+         * 주간 요약 메일 켜기, 주소 바꾸기
+         * @description 그 주소로 확인 메일을 보내고, 거기 있는 버튼을 눌러야 켜진다. 24시간 안에 누르지 않으면 없던 일이 된다.
+         *     이미 확인한 주소를 다시 보내면 아무 일도 하지 않는다. 확인 메일은 사용자마다 하루 5번까지다.
+         */
+        put: operations["setWeeklyMail"];
+        post?: never;
+        /**
+         * 주간 요약 메일 끄기
+         * @description 메일 주소도 지운다.
+         */
+        delete: operations["clearWeeklyMail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weekly-mail/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확인 메일의 버튼
+         * @description 로그인하지 않은 기기에서도 된다. 메일을 받은 사람만 아는 `token`으로 확인한다.
+         */
+        post: operations["confirmWeeklyMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weekly-mail/unsubscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 메일에서 그만 받기
+         * @description 로그인하지 않아도 된다. 메일 주소도 지운다. 이미 껐어도 204다.
+         */
+        post: operations["unsubscribeWeeklyMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notices": {
         parameters: {
             query?: never;
@@ -378,6 +444,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        WeeklyMail: {
+            address: string;
+            /**
+             * @description WAITING 확인 메일의 버튼을 기다리는 중 · ON 켜짐
+             * @enum {string}
+             */
+            state: "WAITING" | "ON";
+        };
         /** @description 시계열 키. 부르는 쪽은 만들지 않고 받은 그대로 쓴다. 읽어도 되는 것은 첫 `|` 앞의 종류뿐이다. `KR`·`US`·`INDEX`는 `market-data`, `naver`·`google`은 `trend-data`의 것이다 */
         SeriesKey: string;
         /** @description 다음 쪽이 없으면 null */
@@ -547,7 +621,15 @@ export interface components {
         };
     };
     parameters: never;
-    requestBodies: never;
+    requestBodies: {
+        MailToken: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+    };
     headers: never;
     pathItems: never;
 }
@@ -910,6 +992,140 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getWeeklyMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 켜지 않았으면 `weekly_mail`이 없다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        weekly_mail?: components["schemas"]["WeeklyMail"];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    setWeeklyMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    address: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 바뀐 설정 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyMail"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            /** @description `DAILY_LIMIT_EXCEEDED`이거나 `RATE_LIMITED` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description 메일을 보내지 못했거나 서비스 전체의 하루 발송 한도를 다 썼다. 설정은 그대로다 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clearWeeklyMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 껐거나 원래 꺼져 있음 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    confirmWeeklyMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["MailToken"];
+        responses: {
+            /** @description 켜졌는지. 24시간이 지났거나 그 뒤 주소를 바꿨으면 `confirmed`가 false다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        confirmed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    unsubscribeWeeklyMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["MailToken"];
+        responses: {
+            /** @description 더 보내지 않음 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
         };
     };

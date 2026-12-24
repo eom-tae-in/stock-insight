@@ -19,7 +19,8 @@ class DailyUsage {
         COLLECTION,
         KEYWORD_DISCOVERY,
         KR_STOCK_DISCOVERY,
-        US_STOCK_DISCOVERY
+        US_STOCK_DISCOVERY,
+        CONFIRMATION_MAIL
     }
 
     private final JdbcTemplate jdbc;

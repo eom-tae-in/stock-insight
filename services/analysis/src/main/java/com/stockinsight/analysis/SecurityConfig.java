@@ -7,6 +7,7 @@ import java.io.IOException;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.JwkSetUriJwtDecoderBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
@@ -41,6 +42,9 @@ class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
+                        // 메일의 링크. 로그인 대신 메일에 넣은 값을 확인한다.
+                        .requestMatchers(HttpMethod.POST, WeeklyMailController.CONFIRMATION, WeeklyMailController.UNSUBSCRIPTION)
+                        .permitAll()
                         .requestMatchers(INTERNAL + "**").hasAuthority("SCOPE_internal")
                         .requestMatchers(ADMIN + "**").access(AuthorizationManagers.allOf(
                                 AuthorityAuthorizationManager.hasAuthority("SCOPE_openid"),

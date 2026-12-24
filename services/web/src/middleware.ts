@@ -5,6 +5,8 @@ import { readSession } from '@/server/oidc/session'
 const PUBLIC_API_PATHS: ReadonlySet<string> = new Set([
   '/api/auth/oidc/login',
   '/api/auth/oidc/callback',
+  '/api/mail/confirm',
+  '/api/mail/unsubscribe',
 ])
 
 /** 로그인하지 않아도 보는 화면. 사용자의 데이터를 부르지 않는다. */
@@ -13,6 +15,8 @@ const PUBLIC_PAGES: ReadonlySet<string> = new Set([
   '/example',
   '/terms',
   '/privacy',
+  '/mail/confirm',
+  '/mail/unsubscribe',
 ])
 
 /** 로그인하지 않았으면 API에는 401 JSON을 주고, 화면은 로그인으로 보낸다. */

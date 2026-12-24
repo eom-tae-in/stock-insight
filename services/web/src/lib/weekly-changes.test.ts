@@ -1,16 +1,31 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Card, InterestSeries, PriceSeries } from './types'
 import { describeChange, findChanges, lastWeek } from './weekly-changes'
 
-const WEEK = '2026-12-14'
+type Values = Record<string, [week: string, value: number | null]>
 
-const card = (
-  keyword: string | null,
-  stock: string | null,
-  collection: Card['collection'] = 'KEYWORDS'
-): Card => ({
-  card_id: `${collection} ${keyword} ${stock}`,
-  collection,
+/** 주간 요약 메일(analysis)과 같은 정답 데이터. 한쪽만 바꾸면 다른 쪽의 검사가 실패한다. */
+const golden = JSON.parse(
+  readFileSync(
+    path.resolve('../../contracts/analysis/testdata/weekly-changes.json'),
+    'utf8'
+  )
+) as {
+  week: string
+  cases: {
+    name: string
+    cards: [keyword: string | null, stock: string | null][]
+    yoy: Values
+    gap: Values
+    expected: [string, string, string | null, string][]
+  }[]
+}
+
+const card = (keyword: string | null, stock: string | null): Card => ({
+  card_id: `${keyword} ${stock}`,
+  collection: 'KEYWORDS',
   created_at: '2026-12-01T00:00:00Z',
   ...(keyword && {
     keyword: { series_key: keyword, label: keyword, provider: 'NAVER' },
@@ -20,26 +35,11 @@ const card = (
   }),
 })
 
-const changes = (
-  cards: Card[],
-  yoy: Record<string, number | null>,
-  gap: Record<string, number | null> = {},
-  date = WEEK
-) =>
-  findChanges(
-    cards,
-    key =>
-      ({
-        points: [{ date, yoy_percent: yoy[key] }],
-      }) as unknown as InterestSeries,
-    key =>
-      ({ points: [{ date, gap_percent: gap[key] }] }) as unknown as PriceSeries,
-    WEEK
-  ).map(change => [
-    change.kind,
-    change.card.keyword?.label,
-    change.card.stock?.name,
-  ])
+const series = (values: Values, field: string) => (key: string) => ({
+  points: values[key]
+    ? [{ date: values[key][0], [field]: values[key][1] }]
+    : [],
+})
 
 describe('이번 주 변화', () => {
   it('끝난 주의 월요일을 찾는다', () => {
@@ -47,79 +47,20 @@ describe('이번 주 변화', () => {
     expect(lastWeek('2026-12-27')).toBe('2026-12-14') // 일요일
   })
 
-  it('관심↑주가↓, 급등, 둔화 순서로 세 개까지 고른다', () => {
-    expect(
-      changes(
-        [
-          card('둔화', null),
-          card('급등', null),
-          card('HBM', '하이닉스'),
-          card('더급등', null),
-        ],
-        { 둔화: -15, 급등: 20, 더급등: 90, HBM: 30 },
-        { 하이닉스: -4.3 }
-      )
-    ).toEqual([
-      ['DIVERGENCE', 'HBM', '하이닉스'],
-      ['SURGE', '더급등', undefined],
-      ['SURGE', '급등', undefined],
-    ])
-  })
-
-  it('기준에 못 미치거나 값이 없으면 변화가 아니다', () => {
-    expect(
-      changes(
-        [
-          card('조금', '종목'),
-          card('조금 둔화', null),
-          card('없음', null),
-          card(null, '종목'),
-        ],
-        { 조금: 19.9, '조금 둔화': -14.9, 없음: null },
-        { 종목: -10 }
-      )
-    ).toEqual([])
-  })
-
-  it('두 보관함의 같은 쌍과 같은 키워드는 한 번만 보여 준다', () => {
-    expect(
-      changes(
-        [card('HBM', 'A'), card('HBM', 'A', 'STOCKS'), card('HBM', 'B')],
-        { HBM: 50 },
-        { A: -1, B: 3 }
-      )
-    ).toEqual([['DIVERGENCE', 'HBM', 'A']])
-    expect(
-      changes([card('HBM', null), card('HBM', 'B')], { HBM: 50 }, { B: 3 })
-    ).toEqual([['SURGE', 'HBM', 'B']])
-  })
-
-  it('오래된 데이터로는 이번 주 변화라고 하지 않는다', () => {
-    expect(
-      changes([card('급등', null)], { 급등: 50 }, {}, '2026-12-07')
-    ).toHaveLength(1)
-    expect(
-      changes([card('급등', null)], { 급등: 50 }, {}, '2026-11-30')
-    ).toEqual([])
-  })
-
-  it('화면 문장을 만든다', () => {
-    expect(
-      describeChange({
-        kind: 'DIVERGENCE',
-        card: card('HBM', 'SK하이닉스'),
-        yoy: 48.2,
-        gap: -4.3,
-      })
-    ).toBe(
-      'HBM 관심도는 1년 전보다 48.2% 높고, SK하이닉스는 13주 평균보다 4.3% 아래예요'
+  it.each(golden.cases)('$name', ({ cards, yoy, gap, expected }) => {
+    const changes = findChanges(
+      cards.map(([keyword, stock]) => card(keyword, stock)),
+      series(yoy, 'yoy_percent') as unknown as (key: string) => InterestSeries,
+      series(gap, 'gap_percent') as unknown as (key: string) => PriceSeries,
+      golden.week
     )
     expect(
-      describeChange({
-        kind: 'SLOWDOWN',
-        card: card('보조금', null),
-        yoy: -18.3,
-      })
-    ).toBe('보조금 관심도가 1년 전보다 18.3% 낮아요')
+      changes.map(change => [
+        change.kind,
+        change.card.keyword?.label,
+        change.card.stock?.name ?? null,
+        describeChange(change),
+      ])
+    ).toEqual(expected)
   })
 })

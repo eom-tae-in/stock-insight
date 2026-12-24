@@ -36,6 +36,7 @@ class UserRateLimitFilter {
                 ServerWebExchange exchange, GatewayFilterChain chain) {
             return exchange.getPrincipal()
                     .map(Principal::getName)
+                    .defaultIfEmpty("anonymous") // 메일의 링크. 모두 합쳐 센다.
                     .flatMap(user -> limiter.isAllowed("user", user))
                     .flatMap(result -> result.isAllowed()
                             ? chain.filter(exchange)
