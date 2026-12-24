@@ -4,384 +4,347 @@
  */
 
 export interface paths {
-  '/api/v1/interest-keys': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * 키워드와 조건을 시계열 키로 바꾸기
-     * @description 키를 만드는 곳은 여기뿐이다. 공백 정리, 전각→반각(NFKC), 영문 소문자로 바꾼 뒤 키를 만든다.
-     *     조회만 하고 수집은 시작하지 않는다. `state`가 `NOT_COLLECTED`면 `analysis`의 `requestCollection`을 부른다.
-     */
-    get: operations['resolveInterestKey']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/interest-series': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * 관심도 시계열과 지표
-     * @description 최근 5년을 한 번에 준다. 기간은 화면이 받은 값에서 잘라 쓰므로 기간 매개변수가 없다.
-     *     키마다 상태가 따로 있다. 하나가 실패해도 나머지는 온다. 요청한 순서대로 준다.
-     *     Google은 주 값뿐이라 `interval=day`로 물어도 주 값을 주고 `resolution`이 `week`다. 화면이 계단으로 그린다.
-     */
-    get: operations['getInterestSeries']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/internal/collections': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * 시계열 바로 수집
-     * @description 이미 있거나 수집 중이면 아무 일도 하지 않고 `created: false`를 준다. 다시 보내도 안전하다.
-     *     예산이 없으면 `WAITING_QUOTA`로 받고 예산이 생기면 수집한다. 끝나면 `interest.updated` 이벤트를 낸다.
-     */
-    post: operations['startCollection']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/internal/interest-keys': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * 시계열 키 확인
-     * @description `analysis`가 카드와 수집 요청에 온 키가 맞는지, 공급자와 상태가 무엇인지 확인할 때 쓴다. 이 서비스가 만들 수 없는 모양의 키는 빠진다.
-     *     수집한 적이 없어도 모양이 맞으면 `NOT_COLLECTED`로 온다.
-     */
-    get: operations['listInterestKeys']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
+    "/api/v1/interest-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 키워드와 조건을 시계열 키로 바꾸기
+         * @description 키를 만드는 곳은 여기뿐이다. 공백 정리, 전각→반각(NFKC), 영문 소문자로 바꾼 뒤 키를 만든다.
+         *     조회만 하고 수집은 시작하지 않는다. `state`가 `NOT_COLLECTED`면 `analysis`의 `requestCollection`을 부른다.
+         */
+        get: operations["resolveInterestKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interest-series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관심도 시계열과 지표
+         * @description 최근 5년을 한 번에 준다. 기간은 화면이 받은 값에서 잘라 쓰므로 기간 매개변수가 없다.
+         *     키마다 상태가 따로 있다. 하나가 실패해도 나머지는 온다. 요청한 순서대로 준다.
+         *     Google은 주 값뿐이라 `interval=day`로 물어도 주 값을 주고 `resolution`이 `week`다. 화면이 계단으로 그린다.
+         */
+        get: operations["getInterestSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 시계열 바로 수집
+         * @description 이미 있거나 수집 중이면 아무 일도 하지 않고 `created: false`를 준다. 다시 보내도 안전하다.
+         *     예산이 없으면 `WAITING_QUOTA`로 받고 예산이 생기면 수집한다. 끝나면 `interest.updated` 이벤트를 낸다.
+         */
+        post: operations["startCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/internal/interest-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 시계열 키 확인
+         * @description `analysis`가 카드와 수집 요청에 온 키가 맞는지, 공급자와 상태가 무엇인지 확인할 때 쓴다. 이 서비스가 만들 수 없는 모양의 키는 빠진다.
+         *     수집한 적이 없어도 모양이 맞으면 `NOT_COLLECTED`로 온다.
+         */
+        get: operations["listInterestKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
-export type webhooks = Record<string, never>
+export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /** @description 시계열 키. 부르는 쪽은 만들지 않고 받은 그대로 쓴다. 읽어도 되는 것은 첫 `|` 앞의 종류뿐이다. `KR`·`US`·`INDEX`는 `market-data`, `naver`·`google`은 `trend-data`의 것이다 */
-    SeriesKey: string
-    /**
-     * @description NOT_COLLECTED 수집한 적 없음 · QUEUED 수집 대기 · COLLECTING 수집 중 · READY 완료 · FAILED 실패 ·
-     *     WAITING_QUOTA 한도 대기 · DELAYED 갱신 지연.
-     *     READY와 DELAYED가 아니어도 전에 받은 값이 있으면 `points`에 그대로 들어 있다. 빈 `points`를 성공으로 보지 말고 이 값을 본다.
-     * @enum {string}
-     */
-    CollectionState:
-      | 'NOT_COLLECTED'
-      | 'QUEUED'
-      | 'COLLECTING'
-      | 'READY'
-      | 'FAILED'
-      | 'WAITING_QUOTA'
-      | 'DELAYED'
-    DateRange: {
-      /** Format: date */
-      start: string
-      /** Format: date */
-      end: string
-    }
-    /** @enum {string} */
-    Interval: 'day' | 'week' | 'month'
-    /** @enum {string} */
-    Provider: 'NAVER' | 'GOOGLE'
-    InterestKey: {
-      series_key: components['schemas']['SeriesKey']
-      provider: components['schemas']['Provider']
-      /** @description 정리한 뒤의 검색어 */
-      keyword: string
-      state: components['schemas']['CollectionState']
-    }
-    InterestSeries: {
-      series_key: components['schemas']['SeriesKey']
-      provider: components['schemas']['Provider']
-      keyword: string
-      conditions?: components['schemas']['InterestConditions']
-      interval: components['schemas']['Interval']
-      /**
-       * @description `points` 하나가 실제로 나타내는 길이
-       * @enum {string}
-       */
-      resolution: 'day' | 'week' | 'month'
-      state: components['schemas']['CollectionState']
-      /**
-       * Format: date-time
-       * @description 마지막으로 수집에 성공한 시각
-       */
-      updated_at: string | null
-      /** @description 통째로 바뀔 때마다 1씩 는다. 수집 전이면 null */
-      revision: number | null
-      /** @description 가지고 있는 데이터의 범위. `end`가 "○월 ○일까지"에 쓰는 날짜다 */
-      range: {
-        /** Format: date */
-        start: string | null
-        /** Format: date */
-        end: string | null
-      }
-      points: components['schemas']['InterestPoint'][]
-      /** @description 수집이 빠진 구간 */
-      missing: components['schemas']['DateRange'][]
-    }
-    /** @description 키를 만든 조건. 부르는 쪽은 키를 읽지 않으므로 따로 준다. 늘 온다 */
-    InterestConditions: {
-      /**
-       * @description 네이버만
-       * @enum {string}
-       */
-      device?: 'all' | 'pc' | 'mo'
-      /**
-       * @description 네이버만
-       * @enum {string}
-       */
-      gender?: 'all' | 'm' | 'f'
-      /** @description 네이버만. 전체면 없다 */
-      ages?: (
-        | '1'
-        | '2'
-        | '3'
-        | '4'
-        | '5'
-        | '6'
-        | '7'
-        | '8'
-        | '9'
-        | '10'
-        | '11'
-      )[]
-      /**
-       * @description Google만
-       * @enum {string}
-       */
-      geo?: 'WW' | 'US' | 'CA' | 'GB' | 'DE' | 'FR' | 'IT' | 'JP' | 'KR'
-    }
-    /** @description 아직 끝나지 않은 주와 달은 없다. `covers`는 값이 실제로 나타내는 날짜다. Google 주는 일~토라 월요일 이름표와 다르며, 툴팁의 "10/4~10/10"에 쓴다 */
-    InterestPoint: {
-      /**
-       * Format: date
-       * @description 일은 그날, 주는 월요일, 월은 1일
-       */
-      date: string
-      covers: components['schemas']['DateRange']
-      value: number
-      /** @description 일은 7일, 주는 13주, 월은 3개월 평균. Google 일 보기는 늘 null */
-      average: number | null
-      /** @description 전년 대비(%). 일 보기는 늘 null */
-      yoy_percent: number | null
-    }
-    /** @description RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다. */
-    Problem: {
-      type: string
-      title: string
-      status: number
-      detail?: string
-      /** @enum {string} */
-      code:
-        | 'INVALID_REQUEST'
-        | 'UNAUTHENTICATED'
-        | 'FORBIDDEN'
-        | 'SERIES_NOT_FOUND'
-        | 'RATE_LIMITED'
-        | 'UPSTREAM_UNAVAILABLE'
-    }
-  }
-  responses: {
-    /** @description 오류 */
-    Problem: {
-      headers: {
-        /** @description 429와 503에서 다시 시도할 때까지 남은 초 */
-        'Retry-After'?: number
-        [name: string]: unknown
-      }
-      content: {
-        'application/problem+json': components['schemas']['Problem']
-      }
-    }
-  }
-  parameters: never
-  requestBodies: never
-  headers: never
-  pathItems: never
+    schemas: {
+        /** @description 시계열 키. 부르는 쪽은 만들지 않고 받은 그대로 쓴다. 읽어도 되는 것은 첫 `|` 앞의 종류뿐이다. `KR`·`US`·`INDEX`는 `market-data`, `naver`·`google`은 `trend-data`의 것이다 */
+        SeriesKey: string;
+        /**
+         * @description NOT_COLLECTED 수집한 적 없음 · QUEUED 수집 대기 · COLLECTING 수집 중 · READY 완료 · FAILED 실패 ·
+         *     WAITING_QUOTA 한도 대기 · DELAYED 갱신 지연.
+         *     READY와 DELAYED가 아니어도 전에 받은 값이 있으면 `points`에 그대로 들어 있다. 빈 `points`를 성공으로 보지 말고 이 값을 본다.
+         * @enum {string}
+         */
+        CollectionState: "NOT_COLLECTED" | "QUEUED" | "COLLECTING" | "READY" | "FAILED" | "WAITING_QUOTA" | "DELAYED";
+        DateRange: {
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
+        };
+        /** @enum {string} */
+        Interval: "day" | "week" | "month";
+        /** @enum {string} */
+        Provider: "NAVER" | "GOOGLE";
+        InterestKey: {
+            series_key: components["schemas"]["SeriesKey"];
+            provider: components["schemas"]["Provider"];
+            /** @description 정리한 뒤의 검색어 */
+            keyword: string;
+            state: components["schemas"]["CollectionState"];
+        };
+        InterestSeries: {
+            series_key: components["schemas"]["SeriesKey"];
+            provider: components["schemas"]["Provider"];
+            keyword: string;
+            conditions?: components["schemas"]["InterestConditions"];
+            interval: components["schemas"]["Interval"];
+            /**
+             * @description `points` 하나가 실제로 나타내는 길이
+             * @enum {string}
+             */
+            resolution: "day" | "week" | "month";
+            state: components["schemas"]["CollectionState"];
+            /**
+             * Format: date-time
+             * @description 마지막으로 수집에 성공한 시각
+             */
+            updated_at: string | null;
+            /** @description 통째로 바뀔 때마다 1씩 는다. 수집 전이면 null */
+            revision: number | null;
+            /** @description 가지고 있는 데이터의 범위. `end`가 "○월 ○일까지"에 쓰는 날짜다 */
+            range: {
+                /** Format: date */
+                start: string | null;
+                /** Format: date */
+                end: string | null;
+            };
+            points: components["schemas"]["InterestPoint"][];
+            /** @description 수집이 빠진 구간 */
+            missing: components["schemas"]["DateRange"][];
+        };
+        /** @description 키를 만든 조건. 부르는 쪽은 키를 읽지 않으므로 따로 준다. 늘 온다 */
+        InterestConditions: {
+            /**
+             * @description 네이버만
+             * @enum {string}
+             */
+            device?: "all" | "pc" | "mo";
+            /**
+             * @description 네이버만
+             * @enum {string}
+             */
+            gender?: "all" | "m" | "f";
+            /** @description 네이버만. 전체면 없다 */
+            ages?: ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11")[];
+            /**
+             * @description Google만
+             * @enum {string}
+             */
+            geo?: "WW" | "US" | "CA" | "GB" | "DE" | "FR" | "IT" | "JP" | "KR";
+        };
+        /** @description 아직 끝나지 않은 주와 달은 없다. `covers`는 값이 실제로 나타내는 날짜다. Google 주는 일~토라 월요일 이름표와 다르며, 툴팁의 "10/4~10/10"에 쓴다 */
+        InterestPoint: {
+            /**
+             * Format: date
+             * @description 일은 그날, 주는 월요일, 월은 1일
+             */
+            date: string;
+            covers: components["schemas"]["DateRange"];
+            value: number;
+            /** @description 일은 7일, 주는 13주, 월은 3개월 평균. Google 일 보기는 늘 null */
+            average: number | null;
+            /** @description 전년 대비(%). 일 보기는 늘 null */
+            yoy_percent: number | null;
+        };
+        /** @description RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다. */
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            /** @enum {string} */
+            code: "INVALID_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "SERIES_NOT_FOUND" | "RATE_LIMITED" | "UPSTREAM_UNAVAILABLE";
+        };
+    };
+    responses: {
+        /** @description 오류 */
+        Problem: {
+            headers: {
+                /** @description 429와 503에서 다시 시도할 때까지 남은 초 */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
-export type $defs = Record<string, never>
+export type $defs = Record<string, never>;
 export interface operations {
-  resolveInterestKey: {
-    parameters: {
-      query: {
-        provider: components['schemas']['Provider']
-        keyword: string
-        /** @description 네이버만 */
-        device?: 'all' | 'pc' | 'mo'
-        /** @description 네이버만 */
-        gender?: 'all' | 'm' | 'f'
-        /** @description 네이버만. 데이터랩 연령 번호(1은 0~12세, 11은 60세 이상). 안 보내면 전체 */
-        ages?: (
-          | '1'
-          | '2'
-          | '3'
-          | '4'
-          | '5'
-          | '6'
-          | '7'
-          | '8'
-          | '9'
-          | '10'
-          | '11'
-        )[]
-        /** @description Google만, 그때는 필수. WW는 전 세계 */
-        geo?: 'WW' | 'US' | 'CA' | 'GB' | 'DE' | 'FR' | 'IT' | 'JP' | 'KR'
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description 시계열 키와 지금 상태 */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['InterestKey']
-        }
-      }
-      400: components['responses']['Problem']
-      401: components['responses']['Problem']
-      429: components['responses']['Problem']
-    }
-  }
-  getInterestSeries: {
-    parameters: {
-      query: {
-        /** @description `keys=A&keys=B`처럼 반복한다. `|`와 한글은 URL 인코딩한다. */
-        keys: components['schemas']['SeriesKey'][]
-        interval: components['schemas']['Interval']
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description 키마다 하나씩 */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            series: components['schemas']['InterestSeries'][]
-          }
-        }
-      }
-      400: components['responses']['Problem']
-      401: components['responses']['Problem']
-      404: components['responses']['Problem']
-      429: components['responses']['Problem']
-    }
-  }
-  startCollection: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': {
-          series_keys: components['schemas']['SeriesKey'][]
-          /**
-           * @description 어느 예산에서 쓸지 고른다
-           * @enum {string}
-           */
-          purpose: 'USER_REQUEST' | 'DISCOVERY'
-        }
-      }
-    }
-    responses: {
-      /** @description 받음 */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            items: {
-              series_key: components['schemas']['SeriesKey']
-              state: components['schemas']['CollectionState']
-              /** @description 이번 요청으로 새로 수집하면 true */
-              created: boolean
-            }[]
-          }
-        }
-      }
-      400: components['responses']['Problem']
-      401: components['responses']['Problem']
-      403: components['responses']['Problem']
-      404: components['responses']['Problem']
-      503: components['responses']['Problem']
-    }
-  }
-  listInterestKeys: {
-    parameters: {
-      query: {
-        keys: components['schemas']['SeriesKey'][]
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description 요청한 순서대로 */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': {
-            items: components['schemas']['InterestKey'][]
-          }
-        }
-      }
-      400: components['responses']['Problem']
-      401: components['responses']['Problem']
-      403: components['responses']['Problem']
-    }
-  }
+    resolveInterestKey: {
+        parameters: {
+            query: {
+                provider: components["schemas"]["Provider"];
+                keyword: string;
+                /** @description 네이버만 */
+                device?: "all" | "pc" | "mo";
+                /** @description 네이버만 */
+                gender?: "all" | "m" | "f";
+                /** @description 네이버만. 데이터랩 연령 번호(1은 0~12세, 11은 60세 이상). 안 보내면 전체 */
+                ages?: ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "11")[];
+                /** @description Google만, 그때는 필수. WW는 전 세계 */
+                geo?: "WW" | "US" | "CA" | "GB" | "DE" | "FR" | "IT" | "JP" | "KR";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 시계열 키와 지금 상태 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterestKey"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getInterestSeries: {
+        parameters: {
+            query: {
+                /** @description `keys=A&keys=B`처럼 반복한다. `|`와 한글은 URL 인코딩한다. */
+                keys: components["schemas"]["SeriesKey"][];
+                interval: components["schemas"]["Interval"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 키마다 하나씩 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        series: components["schemas"]["InterestSeries"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    startCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    series_keys: components["schemas"]["SeriesKey"][];
+                    /**
+                     * @description 어느 예산에서 쓸지 고른다
+                     * @enum {string}
+                     */
+                    purpose: "USER_REQUEST" | "DISCOVERY";
+                };
+            };
+        };
+        responses: {
+            /** @description 받음 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            series_key: components["schemas"]["SeriesKey"];
+                            state: components["schemas"]["CollectionState"];
+                            /** @description 이번 요청으로 새로 수집하면 true */
+                            created: boolean;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listInterestKeys: {
+        parameters: {
+            query: {
+                keys: components["schemas"]["SeriesKey"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청한 순서대로 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["InterestKey"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
 }
