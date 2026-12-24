@@ -4,7 +4,6 @@ import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// services/web/migrations는 옛 Supabase의 기록이라 검사하지 않는다.
 const FOLDER =
   /^services\/(?:(?:auth|analysis)\/src\/main\/resources\/db\/migration|(?:market-data|trend-data|insight)\/migrations)\//
 const NAME = /^V(\d+)__[a-z0-9_]+\.sql$/

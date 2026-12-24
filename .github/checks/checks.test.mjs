@@ -138,7 +138,7 @@ const migrations = [
     1,
   ],
   [
-    '옛 웹의 기록은 제외',
+    '서비스의 DB 폴더가 아니면 제외',
     { ...before, 'services/web/migrations/0001.sql': 'x' },
     0,
   ],

@@ -46,7 +46,7 @@ describe('OIDC protocol and Redis session', () => {
       state: 'fixture-state',
       nonce: 'fixture-nonce',
       verifier: 'a'.repeat(43),
-      next: '/trends-jobs',
+      next: '/stocks',
     }
     const response = await ky(await authorizationUrl(flow, 'kakao'), {
       redirect: 'manual',
@@ -230,10 +230,17 @@ describe('OIDC protocol and Redis session', () => {
   it.each([
     '//other.example',
     '/\\other.example',
-    '/trends-jobs\n',
-    '/stock-analysis',
-  ])('rejects unsafe or unported next destination %s', input => {
-    expect(safeOidcNext(input)).toBe('/trends-jobs')
+    '/stocks\n',
+    '/api/v1/cards',
+    '/login?next=/stocks',
+  ])('rejects unsafe next destination %s', input => {
+    expect(safeOidcNext(input)).toBe('/')
+  })
+
+  it('returns to the screen that asked for login', () => {
+    expect(safeOidcNext('/preview/stock?key=KR%7C1&ticker=1')).toBe(
+      '/preview/stock?key=KR%7C1&ticker=1'
+    )
   })
 
   it('does not allow insecure non-local issuer URLs', () => {

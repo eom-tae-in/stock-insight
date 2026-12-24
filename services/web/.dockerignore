@@ -2,8 +2,5 @@ node_modules
 .next
 .env*
 tests
-migrations
 coverage
-test-results
-playwright-report
 *.md

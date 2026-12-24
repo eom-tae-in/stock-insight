@@ -10,10 +10,6 @@ export class OidcError extends Error {
   }
 }
 
-export function isOidcMode(): boolean {
-  return process.env.WEB_AUTH_MODE === 'oidc'
-}
-
 const configSchema = z
   .object({
     issuer: z.url(),
@@ -75,6 +71,7 @@ export function oidcConfig() {
 export const socialProviderSchema = z.enum(['google', 'kakao', 'naver'])
 export type SocialProvider = z.infer<typeof socialProviderSchema>
 
+/** 로그인 뒤에 열 화면. 우리 화면의 주소만 받고, 아니면 첫 화면으로 보낸다. */
 export function safeOidcNext(value: string | null): string {
   if (
     !value ||
@@ -82,12 +79,15 @@ export function safeOidcNext(value: string | null): string {
     !value.startsWith('/') ||
     value.startsWith('//')
   )
-    return '/trends-jobs'
+    return '/'
   const url = new URL(value, 'https://local.invalid')
-  return url.origin === 'https://local.invalid' &&
-    url.pathname === '/trends-jobs'
-    ? `${url.pathname}${url.search}`
-    : '/trends-jobs'
+  if (
+    url.origin !== 'https://local.invalid' ||
+    url.pathname.startsWith('//') ||
+    /^\/(?:api|login)(?:\/|$)/.test(url.pathname)
+  )
+    return '/'
+  return `${url.pathname}${url.search}`
 }
 
 export function authCookieName(): string {

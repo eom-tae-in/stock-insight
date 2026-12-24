@@ -30,4 +30,4 @@
 
 - 계정 연결 기능은 없다. 다른 소셜 계정으로 들어오면 새 계정이다.
 - 로그인 원리를 단계마다 설명하며 구현한다.
-- [옛 ADR-001](../legacy/architecture/ADR-001-runtime-and-identity.md)을 대체한다.
+- 옛 ADR-001(`b4557a8`의 `docs/legacy/architecture/`)을 대체한다.

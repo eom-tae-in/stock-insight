@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
-// 화면이 생기기 전에 api-gateway와 DB를 바로 쓰는 검사가 함께 쓴다. 로컬과 자동 검사에서만 쓴다.
+// 여러 검사가 함께 쓰는 로그인과 DB 도구. 로컬과 자동 검사에서만 쓴다.
 
 const AUTH = 'http://localhost:8081'
 const GATEWAY = 'http://localhost:8080'
@@ -21,6 +21,29 @@ export function sql(database: string, query: string) {
     ...['exec', '-T', 'postgres', 'psql', '-U', 'postgres'],
     ...['-d', database, '-v', 'ON_ERROR_STOP=1', '-qAtc', query]
   )
+}
+
+export async function approve(page: Page, id: string, email = '') {
+  await page.getByLabel('사용자 번호').fill(id)
+  await page.getByLabel('이메일').fill(email)
+  await page.getByRole('button', { name: '동의하고 계속하기' }).click()
+}
+
+export async function agree(page: Page) {
+  await expect(page.getByRole('heading', { name: '가입 동의' })).toBeVisible()
+  await page.getByLabel(/이용약관/).check()
+  await page.getByLabel(/개인정보처리방침/).check()
+  await page.getByLabel(/만 14세 이상/).check()
+  await page.getByRole('button', { name: '동의하고 가입하기' }).click()
+}
+
+/** 화면에서 새로 가입한다. */
+export async function signUp(page: Page) {
+  await page.goto('/login')
+  await page.getByRole('link', { name: '카카오로 계속하기' }).click()
+  await approve(page, randomUUID())
+  await agree(page)
+  await expect(page.getByText('카카오 계정')).toBeVisible()
 }
 
 /** 가입하고 토큰을 직접 받은 사용자. 토큰이 짧으므로 요청마다 새로 받는다. */

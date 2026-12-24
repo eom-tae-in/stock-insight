@@ -1,7 +1,7 @@
 # StockInsight 제품 요구사항 (PRD)
 
 - 작성: 2026-12-23. 이전 PRD(Supabase 단일 앱 기준)를 대체한다.
-- 이 문서는 **새로 만들 제품**의 기준이다. 저장소에 남아 있는 옛 코드의 동작은 [TRD](./legacy/TRD.md)에 있다.
+- 이 문서는 **새로 만들 제품**의 기준이다. 옛 앱의 코드와 문서는 지웠고 커밋 `b4557a8`에 남아 있다.
 - 사용자: [페르소나](./PERSONAS.md) · 화면: [화면 명세](./UI_SPEC.md) · 결정 이유: [ADR](./adr/README.md) · 구조: [아키텍처 개요](./architecture/OVERVIEW.md)
 
 ## 1. 제품

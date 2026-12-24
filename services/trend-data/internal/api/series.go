@@ -14,6 +14,7 @@ type interestSeries struct {
 	SeriesKey  string      `json:"series_key"`
 	Provider   string      `json:"provider"`
 	Keyword    string      `json:"keyword"`
+	Conditions conditions  `json:"conditions"`
 	Interval   string      `json:"interval"`
 	Resolution string      `json:"resolution"`
 	State      string      `json:"state"`
@@ -22,6 +23,14 @@ type interestSeries struct {
 	Range      dateRange   `json:"range"`
 	Points     []point     `json:"points"`
 	Missing    []dateRange `json:"missing"`
+}
+
+// conditions는 키를 만든 조건이다. 부르는 쪽은 키를 읽지 않으므로 따로 준다.
+type conditions struct {
+	Device string   `json:"device,omitempty"`
+	Gender string   `json:"gender,omitempty"`
+	Ages   []string `json:"ages,omitempty"`
+	Geo    string   `json:"geo,omitempty"`
 }
 
 type dateRange struct {
@@ -75,6 +84,7 @@ func toSeries(key interest.Key, record store.Record, interval metrics.Interval, 
 		SeriesKey:  key.String(),
 		Provider:   key.Provider,
 		Keyword:    key.Keyword,
+		Conditions: conditions{key.Device, key.Gender, key.Ages, key.Geo},
 		Interval:   string(interval),
 		Resolution: string(metrics.Resolution(interval, series)),
 		State:      status(key.Provider, record, now),

@@ -1,10 +1,9 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { OidcError, authCookieName, isOidcMode } from './config'
+import { OidcError, authCookieName } from './config'
 import { readSession } from './session'
 
 export async function requestSession() {
-  if (!isOidcMode()) throw new OidcError('OIDC_DISABLED', 404)
   const session = await readSession(
     (await cookies()).get(authCookieName())?.value
   )
