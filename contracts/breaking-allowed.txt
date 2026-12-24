@@ -8,6 +8,11 @@ GET /api/v1/cards/{card_id} added the new `IEX` enum value to the `stock/market`
 GET /api/v1/cards/{card_id} added the new `NYSE_ARCA` enum value to the `stock/market` response property for the response status `200`
 GET /api/v1/cards/{card_id} added the new `OTHER` enum value to the `stock/market` response property for the response status `200`
 GET /api/v1/cards/{card_id} added the new `TXSE` enum value to the `stock/market` response property for the response status `200`
+GET /api/v1/discoveries/{discovery_id}/results added the new `CBOE` enum value to the `items/items/stock/market` response property for the response status `200`
+GET /api/v1/discoveries/{discovery_id}/results added the new `IEX` enum value to the `items/items/stock/market` response property for the response status `200`
+GET /api/v1/discoveries/{discovery_id}/results added the new `NYSE_ARCA` enum value to the `items/items/stock/market` response property for the response status `200`
+GET /api/v1/discoveries/{discovery_id}/results added the new `OTHER` enum value to the `items/items/stock/market` response property for the response status `200`
+GET /api/v1/discoveries/{discovery_id}/results added the new `TXSE` enum value to the `items/items/stock/market` response property for the response status `200`
 GET /api/v1/internal/stocks added the new `CBOE` enum value to the `items/items/market` response property for the response status `200`
 GET /api/v1/internal/stocks added the new `IEX` enum value to the `items/items/market` response property for the response status `200`
 GET /api/v1/internal/stocks added the new `NYSE_ARCA` enum value to the `items/items/market` response property for the response status `200`

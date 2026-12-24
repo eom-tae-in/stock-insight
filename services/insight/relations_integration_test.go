@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -17,6 +18,8 @@ import (
 
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/api"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/calculate"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/discover"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/llm"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/store"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
@@ -38,6 +41,22 @@ type client struct {
 	store  *store.Store
 	worker *calculate.Worker
 	woken  int
+
+	discoveries *discover.Worker
+	selector    *selector
+}
+
+// selector는 Claude를 흉내 낸다. 받은 이름을 남기고 정해 둔 후보를 준다.
+type selector struct {
+	names []string
+	cost  int64
+	err   error
+	asked []string
+}
+
+func (s *selector) Select(_ context.Context, kind llm.Kind, subject string) ([]string, int64, error) {
+	s.asked = append(s.asked, fmt.Sprint(map[llm.Kind]string{llm.Keywords: "검색어", llm.Tickers: "종목"}[kind], " ", subject))
+	return s.names, s.cost, s.err
 }
 
 func newClient(t *testing.T, db *pgxpool.Pool) *client {
@@ -54,11 +73,15 @@ func newClient(t *testing.T, db *pgxpool.Pool) *client {
 	now := func() time.Time { return c.now }
 	upstream := c.world.client()
 	c.worker = calculate.NewWorker(c.store, upstream, now)
+	c.selector = &selector{cost: 200_000}
+	c.discoveries = discover.NewWorker(c.store, upstream, c.selector, 10*llm.MaxCost, now)
 	mux := http.NewServeMux()
 	(&api.API{
 		Store: c.store, Source: upstream, Now: now,
 		Auth: api.NewAuth(t.Context(), issuer, jwks),
 		Wake: func() { c.woken++ },
+
+		Discoveries: c.discoveries,
 	}).Routes(mux)
 	c.base = serve(t, mux)
 	return c

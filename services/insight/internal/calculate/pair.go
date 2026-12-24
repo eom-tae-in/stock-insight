@@ -37,7 +37,14 @@ func Pair(ctx context.Context, client *source.Client, pair store.Pair, now time.
 }
 
 func toRelation(result relation.Result, benchmark *string, unit relation.Unit, now time.Time) *store.Relation {
-	verdict := result.Judge(result.Chance)
+	return Judge(result, result.Chance, benchmark, unit, now)
+}
+
+// Judge는 계산한 것을 저장할 판정으로 바꾼다. 후보가 여럿이면 chance는 relation.Adjust로 고친 확률이다.
+func Judge(
+	result relation.Result, chance float64, benchmark *string, unit relation.Unit, now time.Time,
+) *store.Relation {
+	verdict := result.Judge(chance)
 	period := result.Period
 	if period.Empty() {
 		// 데이터가 없어도 어느 기간을 보려 했는지는 알려 준다.

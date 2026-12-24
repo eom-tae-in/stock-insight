@@ -10,7 +10,7 @@
 | [기간 입력](../contracts/flows/4-period.yaml)    | 5-A         | 없음                                     |
 | [관계 찾기](../contracts/flows/5-discovery.yaml) | 5-A         | 없음                                     |
 
-화면이 생기기 전에 확인하는 것도 있다. [`collections.spec.ts`](./tests/collections.spec.ts)는 카드를 저장하고 지운 것이 RabbitMQ가 멈추거나 이벤트가 겹쳐도 수집 서비스에 맞게 가는지 본다. RabbitMQ와 `trend-data`를 껐다 켜고 DB를 직접 읽는다.
+화면이 생기기 전에 확인하는 것도 있다. [`collections.spec.ts`](./tests/collections.spec.ts)는 카드를 저장하고 지운 것이 RabbitMQ가 멈추거나 이벤트가 겹쳐도 수집 서비스에 맞게 가는지 본다. RabbitMQ와 `trend-data`를 껐다 켜고 DB를 직접 읽는다. [`discoveries.spec.ts`](./tests/discoveries.spec.ts)는 지어낸 가격과 관심도를 DB에 넣고, 찾기 요청이 `analysis`를 거쳐 `insight`에서 계산되는지 본다. Claude는 부르지 않는다.
 
 ## 실행
 

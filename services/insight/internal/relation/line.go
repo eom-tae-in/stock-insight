@@ -136,3 +136,19 @@ func (l Line) minus(other Line) Line {
 	}
 	return result
 }
+
+// Weeks는 일 값을 주로 묶어 그 주의 마지막 값을 남긴다. finished에 값이 있는 주, 곧 끝난 주만 만든다.
+func (l Line) Weeks(finished Line) Line {
+	if l.Empty() || finished.Empty() {
+		return Line{}
+	}
+	week := func(day int) int { return Week.Index(Day.First(day)) }
+	result := blank(max(week(l.Start), finished.Start), min(week(l.End()), finished.End()))
+	for i, value := range l.Values {
+		at := week(l.Start+i) - result.Start
+		if at >= 0 && at < len(result.Values) && !math.IsNaN(value) && !math.IsNaN(finished.At(at+result.Start)) {
+			result.Values[at] = value
+		}
+	}
+	return result
+}

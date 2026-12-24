@@ -79,6 +79,17 @@ func testChanges(t *testing.T, db *pgxpool.Pool) {
 	expect(t, db, waiting, "")
 	must(t, c.store.SaveRelation(t.Context(), job, old)) // 늦게 끝난 옛 계산은 버린다
 	same(t, c.lookup(pairs[0]), "CLEAR SAME 2 2025-12-22~2026-12-21")
+
+	// 여러 번 실패해 오래 쉬게 되더라도, 그사이 온 이벤트가 정한 때는 미루지 않는다.
+	must(t, c.store.ReceiveChange(t.Context(), eventID(), store.Change{Keys: []string{samsung}}, c.now))
+	c.now = c.now.Add(time.Minute)
+	job, err = c.store.NextRelation(t.Context(), c.now)
+	must(t, err)
+	must(t, c.store.ReceiveChange(t.Context(), eventID(), store.Change{Keys: []string{samsung}}, c.now))
+	must(t, c.store.PostponeRelation(t.Context(), job, c.now.Add(time.Hour)))
+	c.now = c.now.Add(time.Minute)
+	c.work()
+	expect(t, db, waiting, "")
 }
 
 // event는 약속서에 맞는 이벤트를 만든다.

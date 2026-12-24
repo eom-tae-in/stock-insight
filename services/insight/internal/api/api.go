@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/discover"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/source"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/store"
 )
@@ -23,13 +25,20 @@ type API struct {
 	Auth   *Auth
 	Now    func() time.Time
 	// Wake는 계산할 것이 생겼을 때 부른다.
-	Wake func()
+	Wake        func()
+	Discoveries *discover.Worker
 }
+
+var uuid = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
 // Routes는 주소를 등록한다.
 func (a *API) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/relations/lookup", a.Auth.allow(a.lookupRelations, scopeUser))
 	mux.HandleFunc("GET /api/v1/relations/evidence", a.Auth.allow(a.getRelationEvidence, scopeUser))
+	mux.HandleFunc("GET /api/v1/discoveries", a.Auth.allow(a.findDiscoveries, scopeUser, scopeInternal))
+	mux.HandleFunc("GET /api/v1/discoveries/{discovery_id}", a.Auth.allow(a.getDiscovery, scopeUser))
+	mux.HandleFunc("GET /api/v1/discoveries/{discovery_id}/results", a.Auth.allow(a.listDiscoveryResults, scopeUser))
+	mux.HandleFunc("POST /api/v1/internal/discoveries", a.Auth.allow(a.startDiscovery, scopeInternal))
 }
 
 // problem은 RFC 9457 오류다. 그 밖의 오류는 기록만 하고 500으로 답한다.

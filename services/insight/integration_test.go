@@ -31,6 +31,12 @@ func TestIntegration(t *testing.T) {
 		"토큰 확인":         testTokens,
 		"이벤트로 다시 계산":    testChanges,
 		"RabbitMQ에서 받기": testMessaging,
+		"키워드 찾기":        testKeywordDiscovery,
+		"국내 종목 찾기":      testKoreanDiscovery,
+		"해외 종목 찾기":      testAmericanDiscovery,
+		"찾기의 한도":        testDiscoveryQuota,
+		"찾기의 실패":        testDiscoveryFailure,
+		"찾기를 동시에 시작":    testDiscoveryRace,
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {

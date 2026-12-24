@@ -252,6 +252,9 @@ services:
       RABBITMQ_URL: amqp://stock-insight:${RABBITMQ_PASSWORD:-local-only}@rabbitmq:5672
       MARKET_DATA_URL: http://market-data:8080
       TREND_DATA_URL: http://trend-data:8080
+      # 비워 두면 Claude를 부르지 않고 국내 종목만 찾는다.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MONTHLY_BUDGET_USD: ${ANTHROPIC_MONTHLY_BUDGET_USD:-1}
     depends_on:
       insight-migrate:
         condition: service_completed_successfully

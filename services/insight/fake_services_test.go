@@ -10,6 +10,8 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -46,6 +48,10 @@ type world struct {
 	stocks map[string]source.Stock
 	broken bool // market-data가 멈췄다
 	asked  map[string]int
+
+	collected []string // 수집을 부탁받은 키
+	arriving  []string // 부탁받으면 이 상태를 차례로 거친다. 비어 있으면 바로 READY다
+	revision  int64    // 국내 종가의 판
 }
 
 const daysKept = 5 * 365
@@ -55,7 +61,7 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{
 		t: t, last: time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC),
-		series: map[string][]day{}, states: map[string]string{}, asked: map[string]int{},
+		series: map[string][]day{}, states: map[string]string{}, asked: map[string]int{}, revision: 1,
 		stocks: map[string]source.Stock{
 			nvidia:  stock(nvidia, "엔비디아", "NASDAQ", "STOCK", 4e12, 2e10),
 			samsung: stock(samsung, "삼성전자", "KOSPI", "STOCK", 5e14, 1e12),
@@ -168,8 +174,33 @@ func (w *world) marketData() http.Handler {
 				items = append(items, stock)
 			}
 		}
+		if country := r.URL.Query().Get("country"); country != "" {
+			page, next := w.page(r, country, 1000)
+			for _, key := range page {
+				items = append(items, w.stocks[key])
+			}
+			reply(rw, 200, map[string]any{"items": items, "next_cursor": next})
+			return
+		}
 		reply(rw, 200, map[string]any{"items": items, "next_cursor": nil})
 	})
+	mux.HandleFunc("GET /api/v1/internal/closing-prices", func(rw http.ResponseWriter, r *http.Request) {
+		if asked := r.URL.Query().Get("revision"); asked != "" && asked != strconv.FormatInt(w.revision, 10) {
+			reply(rw, 409, map[string]any{"type": "about:blank", "title": "Conflict", "status": 409, "code": "REVISION_CHANGED"})
+			return
+		}
+		page, next := w.page(r, "KR", 2)
+		items := []any{}
+		for _, key := range page {
+			dates, closes := []string{}, []float64{}
+			for _, d := range w.series[key] {
+				dates, closes = append(dates, text(d.date)), append(closes, d.value)
+			}
+			items = append(items, map[string]any{"series_key": key, "dates": dates, "closes": closes})
+		}
+		reply(rw, 200, map[string]any{"revision": w.revision, "items": items, "next_cursor": next})
+	})
+	mux.HandleFunc("POST /api/v1/internal/collections", w.startCollection)
 	return mux
 }
 
@@ -189,7 +220,85 @@ func (w *world) trendData() http.Handler {
 			return map[string]any{"value": p.value, "covers": map[string]any{"start": text(p.date), "end": text(p.date)}}
 		})
 	})
+	mux.HandleFunc("GET /api/v1/interest-keys", func(rw http.ResponseWriter, r *http.Request) {
+		keyword := strings.ToLower(r.URL.Query().Get("keyword"))
+		if strings.Contains(keyword, "|") {
+			reply(rw, 400, map[string]any{"type": "about:blank", "title": "Bad Request", "status": 400, "code": "INVALID_REQUEST"})
+			return
+		}
+		reply(rw, 200, w.interestKey("naver|"+keyword+"|device=all|gender=all|age=all"))
+	})
+	mux.HandleFunc("GET /api/v1/internal/interest-keys", func(rw http.ResponseWriter, r *http.Request) {
+		items := []any{}
+		for _, key := range r.URL.Query()["keys"] {
+			if strings.Count(key, "|") > 1 {
+				items = append(items, w.interestKey(key))
+			}
+		}
+		reply(rw, 200, map[string]any{"items": items})
+	})
+	mux.HandleFunc("POST /api/v1/internal/collections", w.startCollection)
 	return mux
+}
+
+// page는 한 나라의 종목을 키 순서로 많아야 most개씩 준다. 여러 쪽으로 나눠 받는지 보려고 작게 자른다.
+func (w *world) page(r *http.Request, country string, most int) (keys []string, next *string) {
+	for key := range w.stocks {
+		if strings.HasPrefix(key, country+"|") {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	from, _ := strconv.Atoi(r.URL.Query().Get("cursor"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	keys = keys[min(from, len(keys)):]
+	if limit = min(limit, most); len(keys) > limit {
+		text := strconv.Itoa(from + limit)
+		keys, next = keys[:limit], &text
+	}
+	return keys, next
+}
+
+// startCollection은 부탁받은 시계열을 arriving의 첫 상태로 둔다.
+func (w *world) startCollection(rw http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Keys    []string `json:"series_keys"`
+		Purpose string   `json:"purpose"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&request)
+	if request.Purpose != "DISCOVERY" {
+		w.t.Errorf("purpose = %q", request.Purpose)
+	}
+	items := []any{}
+	for _, key := range request.Keys {
+		created := w.state(key) == "NOT_COLLECTED"
+		if created {
+			w.collected = append(w.collected, key)
+			w.states[key] = "READY"
+			if len(w.arriving) > 0 {
+				w.states[key] = w.arriving[0]
+			}
+		}
+		items = append(items, map[string]any{"series_key": key, "state": w.state(key), "created": created})
+	}
+	reply(rw, 202, map[string]any{"items": items})
+}
+
+func (w *world) state(key string) string {
+	if state := w.states[key]; state != "" {
+		return state
+	}
+	if len(w.series[key]) == 0 {
+		return "NOT_COLLECTED"
+	}
+	return "READY"
+}
+
+func (w *world) interestKey(key string) map[string]any {
+	parts := strings.Split(key, "|")
+	return map[string]any{
+		"series_key": key, "provider": strings.ToUpper(parts[0]), "keyword": parts[1], "state": w.state(key),
+	}
 }
 
 type point struct {
@@ -245,6 +354,9 @@ func (w *world) writeSeries(rw http.ResponseWriter, r *http.Request, head func(s
 	for _, key := range r.URL.Query()["keys"] {
 		days, known := w.series[key]
 		state := w.states[key]
+		if _, stock := w.stocks[key]; !known && stock && state == "" {
+			state = "NOT_COLLECTED"
+		}
 		if !known && state == "" {
 			reply(rw, 404, map[string]any{"type": "about:blank", "title": "Not Found", "status": 404, "code": "SERIES_NOT_FOUND"})
 			return
@@ -252,11 +364,14 @@ func (w *world) writeSeries(rw http.ResponseWriter, r *http.Request, head func(s
 		if state == "" {
 			state = "READY"
 		}
+		if state != "READY" && state != "DELAYED" {
+			days = nil // 아직 오지 않은 값은 보이지 않는다
+		}
 		one := head(key)
 		one["series_key"], one["interval"], one["state"], one["missing"] = key, interval, state, []any{}
 		one["updated_at"], one["range"] = nil, map[string]any{"start": nil, "end": nil}
 		items := []any{}
-		for _, p := range points(key, days, interval == "week" || strings.HasPrefix(key, "google|")) {
+		for _, p := range points(key, days, interval != "day" || strings.HasPrefix(key, "google|")) {
 			item := body(p)
 			item["date"], item["average"], item["yoy_percent"] = text(p.date), p.average, p.yoy
 			items = append(items, item)

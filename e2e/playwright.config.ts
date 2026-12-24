@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: 'tests',
   forbidOnly: true,
   retries: 0,
+  workers: 1, // RabbitMQ와 서비스를 껐다 켜는 검사가 있어 함께 돌리지 않는다
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
