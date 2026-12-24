@@ -11,7 +11,13 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { readImages, scopeOf, setImages } from './images.mjs'
+import {
+  folderOf,
+  onlyAdded,
+  readImages,
+  scopeOf,
+  setImages,
+} from './images.mjs'
 
 const FILE = 'deploy/overlays/prod/images/kustomization.yaml'
 const SCRIPT = path.join(import.meta.dirname, 'images.mjs')
@@ -24,10 +30,11 @@ const SERVICES = [
   'market-data',
   'trend-data',
   'insight',
+  'postgres',
 ]
 const sha = '7c1d0e4'.padEnd(40, '0')
 
-test('서비스 7개의 이미지가 모두 적혀 있다', () =>
+test('서비스 7개와 PostgreSQL의 이미지가 모두 적혀 있다', () =>
   assert.deepEqual(
     readImages(text).map(({ service, image }) => [service, image]),
     SERVICES.map(name => [name, `ghcr.io/eom-tae-in/stock-insight/${name}`])
@@ -61,10 +68,27 @@ const scopes = [
 ]
 for (const [name, base, head, changed, expected] of scopes)
   test(`검사 범위: ${name}`, () => {
-    const scope = () => scopeOf({ base, head, changed, exists: true })
+    const scope = () => scopeOf({ base, head, changed })
     if (expected) assert.equal(scope(), expected)
     else assert.throws(scope)
   })
+
+test('새 이미지를 더하는 것만 dev에서 할 수 있다', () => {
+  const before = readImages(text)
+  const extra = { service: 'new', image: 'ghcr.io/x/new', tag: 'none' }
+  assert.equal(onlyAdded(before, [...before, extra]), true)
+  assert.equal(onlyAdded(before, [...before, { ...extra, tag: sha }]), false)
+  assert.equal(onlyAdded(before, before.slice(1)), false)
+  assert.equal(
+    onlyAdded(before, readImages(setImages(text, sha, ['auth']))),
+    false
+  )
+  for (const base of ['dev', 'prod'])
+    assert.equal(
+      scopeOf({ base, head: 'dev', changed: [FILE, 'a'], added: true }),
+      'all'
+    )
+})
 
 test('dev → prod를 이어서 병합하고 되돌려도 바뀐 서비스만 고르고, 버전 파일은 충돌하지 않는다', () => {
   const cwd = mkdtempSync(path.join(tmpdir(), 'images-'))
@@ -102,7 +126,7 @@ test('dev → prod를 이어서 병합하고 되돌려도 바뀐 서비스만 �
       ['commit.gpgsign', 'false'],
     ])
       git('config', key, value)
-    for (const service of SERVICES) write(`services/${service}/main`, '1')
+    for (const service of SERVICES) write(`${folderOf(service)}/main`, '1')
     write(FILE, text)
     commit('처음')
     git('branch', 'prod')

@@ -15,6 +15,7 @@ configMapGenerator:
       - AUTH_ORIGIN=https://auth.example.com
       - SMTP_HOST=smtp.example.com
       - MAIL_FROM=no-reply@example.com
+      - BACKUP_S3_ENDPOINT=example.r2.cloudflarestorage.com # 앞부분은 Cloudflare 계정 ID
 patches:
   - target: { kind: Deployment, name: market-data }
     patch: |

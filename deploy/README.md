@@ -11,6 +11,7 @@
 | `overlays/prod/`  | 운영용. 주소는 도메인을 산 뒤 채운다. 이미지 버전은 `images/`에만 적는다 |
 | `edge/`           | 밖에서 들어오는 길. Cloudflare 터널과 Traefik                            |
 | `argocd/`         | Argo CD와, Argo CD가 읽을 폴더 목록                                      |
+| `backup-check.sh` | k3d에서 백업과 복구를 끝까지 해 본다                                     |
 | `sealed-secrets/` | 잠근 비밀값을 클러스터 안에서만 푸는 프로그램                            |
 | `k3d.yaml`        | 운영과 같은 k3s 두 대(메모리 6GB씩). k3s 버전도 여기에 적는다            |
 | `k3d.sh`          | 클러스터를 만들고 전체를 올린다                                          |
@@ -26,6 +27,7 @@ docker compose -f infra/local/compose.yaml build   # 이미지 만들기
 deploy/k3d.sh up                                   # 모두 준비될 때까지 기다린다
 E2E_TARGET=k3d infra/local/check.sh                # 서비스 상태와 DB 경계 확인
 (cd e2e && npm ci && E2E_TARGET=k3d npm test)      # 핵심 흐름
+deploy/backup-check.sh                             # 백업과 복구. DB를 지웠다가 되살린다
 deploy/k3d.sh down                                 # 끄고 지운다
 ```
 
@@ -49,7 +51,7 @@ kubectl kustomize deploy/overlays/prod | node .github/checks/manifests.mjs prod
 3. 운영 서버의 Argo CD가 `prod` 브랜치를 읽어 새 버전을 적용한다.
 
 - 되돌리려면 2의 PR을 revert한다. 되돌린 것은 다음 `dev` → `prod` 병합 때 다시 배포되므로, 원인을 먼저 고친다.
-- `overlays/prod/images/`는 `dev`에서 고치지 않는다. 검사가 막는다. 서비스를 새로 더할 때는 이 규칙을 함께 고쳐야 한다.
+- `overlays/prod/images/`의 버전은 `dev`에서 고치지 않는다. 검사가 막는다. 새 이미지는 버전을 `none`으로 적어 더한다.
 - 배포할 때 고를 것은 `node .github/checks/images.mjs changed`로 볼 수 있다.
 
 워크플로가 PR을 열려면 GitHub App이 필요하다. 만드는 순서는 [GitHub 작업 규칙 5-2절](../docs/GITHUB_WORKFLOW.md)에 있다.
@@ -60,7 +62,7 @@ kubectl kustomize deploy/overlays/prod | node .github/checks/manifests.mjs prod
 
 | Secret        | 값                                                                                                                                                                                                                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `postgres`    | `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `ANALYSIS_DB_PASSWORD`, `MARKET_DATA_DB_PASSWORD`, `TREND_DATA_DB_PASSWORD`, `INSIGHT_DB_PASSWORD`                                                                                                                                                   |
+| `postgres`    | `POSTGRES_PASSWORD`, `AUTH_DB_PASSWORD`, `ANALYSIS_DB_PASSWORD`, `MARKET_DATA_DB_PASSWORD`, `TREND_DATA_DB_PASSWORD`, `INSIGHT_DB_PASSWORD`, `PGBACKREST_REPO1_S3_KEY`, `PGBACKREST_REPO1_S3_KEY_SECRET`, `PGBACKREST_REPO1_CIPHER_PASS`                                                      |
 | `rabbitmq`    | `PASSWORD`                                                                                                                                                                                                                                                                                    |
 | `auth`        | `DB_PASSWORD`, `SIGNING_KEY`, `WEB_CLIENT_SECRET`, `ANALYSIS_CLIENT_SECRET`, `MARKET_DATA_CLIENT_SECRET`, `TREND_DATA_CLIENT_SECRET`, `INSIGHT_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` |
 | `analysis`    | `DB_PASSWORD`, `RABBITMQ_PASSWORD`, `OIDC_CLIENT_SECRET`, `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                                                                                                                                                    |
@@ -70,6 +72,7 @@ kubectl kustomize deploy/overlays/prod | node .github/checks/manifests.mjs prod
 | `web`         | `OIDC_CLIENT_SECRET`, `SESSION_ENCRYPTION_KEY`(64자리 16진수)                                                                                                                                                                                                                                 |
 
 - 짝이 되는 값은 같아야 한다. `postgres`의 `AUTH_DB_PASSWORD`와 `auth`의 `DB_PASSWORD`, `rabbitmq`의 `PASSWORD`와 각 서비스의 `RABBITMQ_PASSWORD`, `auth`의 `<서비스>_CLIENT_SECRET`과 그 서비스의 `OIDC_CLIENT_SECRET`이다.
+- `PGBACKREST_REPO1_S3_KEY`와 `_SECRET`은 R2의 `stock-insight-backup` 버킷만 읽고 쓰는 API 토큰이다. `PGBACKREST_REPO1_CIPHER_PASS`는 백업을 잠그는 암호다. **잃으면 백업을 열 수 없으므로 비밀번호 관리자에도 둔다.** 저장소 주소는 `overlays/prod/kustomization.yaml`의 `BACKUP_S3_ENDPOINT`에 적는다.
 - 비밀번호는 `openssl rand -hex 24`로 만든다. 접속 주소에 그대로 들어가므로 특수 문자를 쓰지 않는다. `SIGNING_KEY`를 만드는 방법은 [auth](../services/auth/README.md)에 있다.
 - 값은 커밋하지 않는 `.env` 파일에 `이름=값`으로 적고 아래처럼 잠근다. 잠근 뒤에는 `.env`를 지운다.
 
@@ -93,8 +96,33 @@ kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-ke
 4. `prod` 보호 규칙과 GitHub App을 준비하고 `dev` → `prod`를 병합한다([GitHub 작업 규칙](../docs/GITHUB_WORKFLOW.md) 5절). 이미지가 올라가고 버전 PR이 병합된다.
 5. GHCR의 이미지 패키지를 공개로 바꾼다. 처음 올린 이미지는 비공개라 서버가 받지 못한다.
 6. 아래처럼 Argo CD를 설치한다. 나머지는 Argo CD가 올린다.
-7. `https://<도메인>`이 열리고, `http://`는 `https://`로 바뀌고, `https://auth.<도메인>/actuator/health`가 404인지 본다.
-8. 버전 PR 하나를 revert해 이전 버전으로 돌아가는지 본다.
+7. 첫 백업을 바로 만든다(아래 "백업과 복구"). 그 전까지는 되살릴 것이 없다.
+8. `https://<도메인>`이 열리고, `http://`는 `https://`로 바뀌고, `https://auth.<도메인>/actuator/health`가 404인지 본다.
+9. 버전 PR 하나를 revert해 이전 버전으로 돌아가는지 본다.
+
+## 백업과 복구
+
+매일 새벽 3시에 전체 백업을 R2에 올리고, 일요일에는 그 백업을 빈 DB에 복구해 본다. 바뀐 내용은 5분 안에 따로 올라간다. 정한 이유는 [ADR-0037](../docs/adr/0037-backup-details.md)에 있다.
+
+```bash
+kubectl -n stock-insight create job backup-now --from cronjob/postgres    # 바로 백업
+kubectl -n stock-insight logs job/backup-now --all-containers             # 결과. 본 뒤 job을 지운다
+kubectl -n stock-insight exec postgres-0 -c postgres -- pgbackrest info   # 남아 있는 백업
+```
+
+**서버를 잃었을 때:** 새 서버에 처음부터 다시 올리면 된다. DB가 비어 있으면 가장 최근 백업으로 복구한 뒤 켜진다. Sealed Secrets의 열쇠를 먼저 되살려야 잠근 비밀값이 풀린다.
+
+**실수로 지운 것을 되돌릴 때:** 7일 안의 시각을 적고 DB를 다시 켠다. 그 시각 뒤에 바뀐 것은 모두 사라지고, 되돌리는 동안 사이트가 멈춘다.
+
+```bash
+kubectl -n stock-insight create configmap postgres-restore --from-literal target='2026-12-25 04:00:00+09'
+kubectl -n stock-insight delete pod postgres-0
+kubectl -n stock-insight logs postgres-0 -c restore -f
+```
+
+- 확인이 끝나면 `kubectl -n stock-insight delete configmap postgres-restore`로 지운다. 지우지 않아도 같은 시각으로 두 번 되돌리지는 않는다.
+- 되돌리기 전의 DB는 볼륨의 `before-restore-<시각>` 폴더에 남는다. 디스크를 그만큼 더 쓰므로 필요 없으면 지운다.
+- 되돌린 뒤에는 바로 백업을 한 번 한다.
 
 ## Argo CD 설치
 
