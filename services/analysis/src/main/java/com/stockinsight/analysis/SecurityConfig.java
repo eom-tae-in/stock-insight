@@ -9,10 +9,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.Customizer;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration
 class SecurityConfig {
     private static final String INTERNAL = "/api/v1/internal/";
+    private static final String ADMIN = "/api/v1/admin/";
 
     private final JsonMapper json;
 
@@ -30,6 +33,8 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) {
+        JwtAuthenticationConverter authorities = new JwtAuthenticationConverter();
+        authorities.setJwtGrantedAuthoritiesConverter(new ApiAuthorities());
         return http
                 .csrf(AbstractHttpConfigurer::disable) // 쿠키를 쓰지 않는다
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -37,9 +42,12 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers(INTERNAL + "**").hasAuthority("SCOPE_internal")
+                        .requestMatchers(ADMIN + "**").access(AuthorizationManagers.allOf(
+                                AuthorityAuthorizationManager.hasAuthority("SCOPE_openid"),
+                                AuthorityAuthorizationManager.hasAuthority(ApiAuthorities.ADMIN)))
                         .anyRequest().hasAuthority("SCOPE_openid"))
                 .oauth2ResourceServer(server -> server
-                        .jwt(Customizer.withDefaults())
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(authorities))
                         .authenticationEntryPoint((request, response, exception) ->
                                 write(response, HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"))
                         .accessDeniedHandler((request, response, exception) -> deny(request, response)))
@@ -47,7 +55,7 @@ class SecurityConfig {
     }
 
     private void deny(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        if (request.getRequestURI().startsWith(INTERNAL)) {
+        if (request.getRequestURI().startsWith(INTERNAL) || request.getRequestURI().startsWith(ADMIN)) {
             write(response, HttpStatus.FORBIDDEN, "FORBIDDEN");
         } else {
             write(response, HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"); // 사용자 API의 약속서에는 403이 없다

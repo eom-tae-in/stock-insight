@@ -74,10 +74,11 @@ func run() error {
 	}
 	mux := routes(db.Ping)
 	(&api.API{
-		Store: data,
-		Auth:  api.NewAuth(ctx, settings["OIDC_ISSUER"], settings["OIDC_JWKS_URI"]),
-		Now:   time.Now,
-		Wake:  collector.Wake,
+		Store:     data,
+		Auth:      api.NewAuth(ctx, settings["OIDC_ISSUER"], settings["OIDC_JWKS_URI"]),
+		Now:       time.Now,
+		Wake:      collector.Wake,
+		Collector: collector,
 	}).Routes(mux)
 
 	var background sync.WaitGroup

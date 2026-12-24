@@ -33,6 +33,10 @@ final class ProblemException extends RuntimeException {
         return of(HttpStatus.NOT_FOUND, "CARD_NOT_FOUND", null);
     }
 
+    static ProblemException noticeNotFound() {
+        return of(HttpStatus.NOT_FOUND, "NOTICE_NOT_FOUND", null);
+    }
+
     static ProblemException seriesNotFound(String key) {
         return of(HttpStatus.NOT_FOUND, "SERIES_NOT_FOUND", key);
     }

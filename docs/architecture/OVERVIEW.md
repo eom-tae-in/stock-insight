@@ -52,6 +52,7 @@ flowchart LR
 | 관심도 버전, 관심도 지표, 공급자 예산 | `trend-data`  | REST                        |
 | 관계 결과, 찾기 후보와 결과           | `insight`     | REST                        |
 
+- 관리자 API(`/api/v1/admin/`)도 데이터의 주인이 준다. `api-gateway`와 그 서비스가 토큰의 관리자 표시를 각각 확인한다.
 - 사용자 ID는 `auth`와 `analysis`에만 저장한다. 탈퇴하면 두 서비스와 세션에서 지운다.
 
 ## 4. 하루 일정 (한국 시간)

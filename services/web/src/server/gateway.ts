@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { OidcError, oidcConfig } from './oidc/config'
-import { checkCsrf, type WebSession } from './oidc/session'
+import { checkCsrf, deleteUserSessions, type WebSession } from './oidc/session'
 
 const TIMEOUT_MS = 15_000
 const MAX_BODY_BYTES = 64 * 1024
@@ -8,11 +8,13 @@ const PASSED_HEADERS = ['content-type', 'retry-after', 'location'] as const
 /** 브라우저가 부를 수 있는 API. 서비스끼리만 쓰는 internal은 여기서도 막는다. */
 const PUBLIC_RESOURCES: ReadonlySet<string> = new Set([
   'account',
+  'admin',
   'cards',
   'usage',
   'collection-requests',
   'discovery-requests',
   'series-views',
+  'notices',
   'popular',
   'evidence-default',
   'stocks',
@@ -70,6 +72,10 @@ export async function forwardToGateway(
     redirect: 'manual',
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
+  // 정지한 사람은 남은 토큰의 수명을 기다리지 않고 바로 로그아웃시킨다.
+  const suspended = suspendedUser(request.method, path)
+  if (response.ok && suspended) await deleteUserSessions(suspended)
+
   const passed = new Headers({ 'Cache-Control': 'no-store' })
   for (const name of PASSED_HEADERS) {
     const value = response.headers.get(name)
@@ -79,4 +85,17 @@ export async function forwardToGateway(
     status: response.status,
     headers: passed,
   })
+}
+
+function suspendedUser(
+  method: string,
+  [area, kind, userId, action, ...rest]: readonly string[]
+): string | undefined {
+  return method === 'PUT' &&
+    area === 'admin' &&
+    kind === 'accounts' &&
+    action === 'suspension' &&
+    rest.length === 0
+    ? userId
+    : undefined
 }

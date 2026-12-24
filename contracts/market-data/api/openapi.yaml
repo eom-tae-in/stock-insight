@@ -16,6 +16,8 @@ tags:
     description: 종목 목록
   - name: prices
     description: 주가와 지수
+  - name: admin
+    description: 관리자만 부른다
   - name: internal
     description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
 paths:
@@ -109,6 +111,160 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/prices/status:
+    get:
+      operationId: getPriceStatus
+      tags: [admin]
+      summary: 공급원의 상태
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: 정한 순서대로
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceStatuses'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/prices/failures:
+    get:
+      operationId: listPriceFailures
+      tags: [admin]
+      summary: 받지 못한 시계열
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: 멈춘 것부터, 최근에 실패한 순서로 200개까지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failures'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/prices/recollections:
+    post:
+      operationId: recollectPrice
+      tags: [admin]
+      summary: 다시 받기
+      description: '`series_keys`가 있으면 그 가운데 실패한 것만, 없으면 그 공급원의 실패를 모두 다시 받고 막힘도 푼다.'
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Recollection'
+      responses:
+        '202':
+          description: 줄에 넣었음. 받는 것은 뒤에서 한다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requeued'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/prices/splits:
+    get:
+      operationId: listSplits
+      tags: [admin]
+      summary: 분할 기록
+      security:
+        - adminToken: []
+      parameters:
+        - name: q
+          in: query
+          description: 종목 이름이나 코드
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: 확인이 필요한 것부터, 최근에 바뀐 순서로 200개까지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SplitRecords'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: putSplit
+      tags: [admin]
+      summary: 분할 직접 적기
+      description: 그날의 기록이 이미 있으면 고친다. 다음 수집이 되돌리지 않는다. 지수는 404다.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SplitDraft'
+      responses:
+        '200':
+          description: 가격을 다시 만들었음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SplitRecord'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/prices/splits/{split_id}:
+    parameters:
+      - name: split_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: decideSplit
+      tags: [admin]
+      summary: 분할이 맞는지 정하기
+      description: 다음 수집이 되돌리지 않는다.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SplitDecision'
+      responses:
+        '200':
+          description: 가격을 다시 만들었음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SplitRecord'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
           $ref: '#/components/responses/Problem'
   /api/v1/internal/collections:
     post:
@@ -309,6 +465,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: '`auth`가 발급한 사용자 access 토큰'
+    adminToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`admin`이 true인 사용자 access 토큰. 아니면 403이다'
     serviceToken:
       type: http
       scheme: bearer
@@ -535,6 +696,192 @@ components:
         to:
           type: number
           description: 1주가 10주가 되면 10
+    SourceState:
+      type: string
+      enum: [OFF, BLOCKED, LATE, OK]
+      description: OFF 설정하지 않음 · BLOCKED 공급원이 막아 쉬는 중 · LATE 와야 할 날의 값이 하루 넘게 오지 않음 · OK 정상
+    SourceStatuses:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                source,
+                state,
+                data_through,
+                blocked_until,
+                series_count,
+                failed_count,
+              ]
+            properties:
+              source:
+                $ref: '#/components/schemas/Source'
+              state:
+                $ref: '#/components/schemas/SourceState'
+              data_through:
+                type: string
+                format: date
+                nullable: true
+                description: 받은 값의 마지막 날. 받은 적이 없으면 null
+              blocked_until:
+                type: string
+                format: date-time
+                nullable: true
+                description: BLOCKED일 때 다시 부를 때
+              series_count:
+                type: integer
+                minimum: 0
+              failed_count:
+                type: integer
+                minimum: 0
+    Source:
+      type: string
+      enum: [KR, US, INDEX]
+    Failures:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                series_key,
+                name,
+                reason,
+                attempts,
+                last_failed_at,
+                next_attempt_at,
+              ]
+            properties:
+              series_key:
+                $ref: '#/components/schemas/SeriesKey'
+              name:
+                type: string
+              reason:
+                type: string
+              attempts:
+                type: integer
+                minimum: 1
+                description: 이어서 실패한 횟수
+              last_failed_at:
+                type: string
+                format: date-time
+                nullable: true
+              next_attempt_at:
+                type: string
+                format: date-time
+                nullable: true
+                description: 스스로 다시 시도할 때. 멈췄으면 null
+    Recollection:
+      type: object
+      required: [source]
+      properties:
+        source:
+          $ref: '#/components/schemas/Source'
+        series_keys:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SeriesKey'
+    Requeued:
+      type: object
+      required: [requeued]
+      properties:
+        requeued:
+          type: integer
+          minimum: 0
+          description: 줄에 다시 넣은 시계열의 수
+    SplitRecord:
+      type: object
+      required:
+        [
+          split_id,
+          series_key,
+          name,
+          date,
+          kind,
+          from,
+          to,
+          source,
+          state,
+          decided_by_admin,
+          updated_at,
+        ]
+      properties:
+        split_id:
+          type: string
+          format: uuid
+        series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+          enum: [SPLIT, RIGHTS, UNKNOWN]
+          description: SPLIT 분할과 병합 · RIGHTS 권리락 · UNKNOWN 이유를 정하지 못함
+        from:
+          type: number
+        to:
+          type: number
+          description: '`from`주가 `to`주로 바뀌었다'
+        source:
+          type: string
+          enum: [FSC, YAHOO, ADMIN]
+        state:
+          type: string
+          enum: [REVIEW, APPLIED, CANCELLED]
+          description: REVIEW는 관리자가 확인할 때까지 가격에 반영하지 않는다
+        decided_by_admin:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+    SplitRecords:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SplitRecord'
+    SplitDecision:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [APPLIED, CANCELLED]
+    SplitDraft:
+      type: object
+      required: [series_key, date, from, to]
+      properties:
+        series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        date:
+          type: string
+          format: date
+          description: 바뀐 가격으로 거래한 첫날. 오늘까지
+        from:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 100000
+        to:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 100000
+          description: '`from`과 달라야 한다'
     Problem:
       type: object
       description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.

@@ -17,6 +17,8 @@ tags:
     description: 소셜 로그인과 가입 동의
   - name: account
     description: 내 계정
+  - name: admin
+    description: 관리자만 부른다
 security: []
 paths:
   /.well-known/openid-configuration:
@@ -126,6 +128,7 @@ paths:
         공급자의 `code`를 확인하고 "공급자 + 공급자의 사용자 번호"로 계정을 찾는다.
         계정이 있으면 `/oauth2/authorize`로, 처음이면 `/signup`으로 보낸다.
         사용자가 취소했거나 공급자 확인에 실패하면 `redirect_uri`로 `error`를 붙여 보낸다.
+        이용이 정지된 계정이면 `error`가 `account_suspended`다.
       parameters:
         - name: provider
           in: path
@@ -301,6 +304,82 @@ paths:
           description: 탈퇴함
         '401':
           $ref: '#/components/responses/Problem'
+  /api/v1/admin/accounts:
+    get:
+      operationId: searchAccounts
+      tags: [admin]
+      summary: 사용자 찾기
+      description: 최근에 쓴 사람부터 50명까지. 이메일이나 사용자 번호의 일부로 찾는다.
+      security:
+        - adminToken: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: 없으면 빈 배열
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminAccount'
+        '401':
+          $ref: '#/components/responses/AdminProblem'
+        '403':
+          $ref: '#/components/responses/AdminProblem'
+  /api/v1/admin/accounts/{user_id}/suspension:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: suspendAccount
+      tags: [admin]
+      summary: 이용 정지
+      description: 모든 로그인을 끊고 다시 로그인하지 못하게 한다. 카드는 지우지 않는다. 관리자는 정지할 수 없다. 이미 준 access 토큰은 끝날 때까지 쓸 수 있다.
+      security:
+        - adminToken: []
+      responses:
+        '204':
+          description: 정지했거나 이미 정지됨
+        '400':
+          $ref: '#/components/responses/AdminProblem'
+        '401':
+          $ref: '#/components/responses/AdminProblem'
+        '403':
+          $ref: '#/components/responses/AdminProblem'
+        '404':
+          $ref: '#/components/responses/AdminProblem'
+        '409':
+          $ref: '#/components/responses/AdminProblem'
+    delete:
+      operationId: resumeAccount
+      tags: [admin]
+      summary: 이용 정지 풀기
+      security:
+        - adminToken: []
+      responses:
+        '204':
+          description: 풀었거나 원래 정지되지 않음
+        '400':
+          $ref: '#/components/responses/AdminProblem'
+        '401':
+          $ref: '#/components/responses/AdminProblem'
+        '403':
+          $ref: '#/components/responses/AdminProblem'
+        '404':
+          $ref: '#/components/responses/AdminProblem'
 components:
   securitySchemes:
     clientBasic:
@@ -312,7 +391,18 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: '`auth`가 발급한 사용자 access 토큰'
+    adminToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`admin`이 true인 사용자 access 토큰. 아니면 403이다'
   responses:
+    AdminProblem:
+      description: 오류
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/AdminProblem'
     Redirect:
       description: 다음 주소로 이동
       headers:
@@ -458,7 +548,7 @@ components:
           type: string
           description: |
             JWT(RS256). 사용자 토큰의 `sub`는 사용자 번호(UUID)이고 `aud`는 `stock-insight-api`다.
-            이메일이나 이름은 넣지 않는다. 서비스 토큰은 `sub`가 서비스 이름이고 `scope`가 `internal`이다.
+            관리자면 `admin`이 true다. 이메일이나 이름은 넣지 않는다. 서비스 토큰은 `sub`가 서비스 이름이고 `scope`가 `internal`이다.
         token_type:
           type: string
           enum: [Bearer]
@@ -508,6 +598,70 @@ components:
         created_at:
           type: string
           format: date-time
+        admin:
+          type: boolean
+          description: 관리자 화면을 쓸 수 있는지. 화면을 고르는 데만 쓰고, 권한은 토큰으로 확인한다
+    AdminAccount:
+      type: object
+      required:
+        [
+          user_id,
+          provider,
+          email,
+          created_at,
+          last_seen_at,
+          suspended_at,
+          admin,
+        ]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        provider:
+          $ref: '#/components/schemas/Provider'
+        email:
+          type: string
+          format: email
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 마지막으로 토큰을 받은 때
+        suspended_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 정지되지 않았으면 null
+        admin:
+          type: boolean
+    AdminProblem:
+      type: object
+      description: 관리자 API의 RFC 9457 오류
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum:
+            [
+              INVALID_REQUEST,
+              UNAUTHENTICATED,
+              FORBIDDEN,
+              ACCOUNT_NOT_FOUND,
+              ACCOUNT_IS_ADMIN,
+              INTERNAL_ERROR,
+            ]
     Problem:
       type: object
       description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.

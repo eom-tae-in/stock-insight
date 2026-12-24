@@ -72,6 +72,7 @@ export interface paths {
          * @description 공급자의 `code`를 확인하고 "공급자 + 공급자의 사용자 번호"로 계정을 찾는다.
          *     계정이 있으면 `/oauth2/authorize`로, 처음이면 `/signup`으로 보낸다.
          *     사용자가 취소했거나 공급자 확인에 실패하면 `redirect_uri`로 `error`를 붙여 보낸다.
+         *     이용이 정지된 계정이면 `error`가 `account_suspended`다.
          */
         get: operations["socialCallback"];
         put?: never;
@@ -188,6 +189,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사용자 찾기
+         * @description 최근에 쓴 사람부터 50명까지. 이메일이나 사용자 번호의 일부로 찾는다.
+         */
+        get: operations["searchAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{user_id}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 이용 정지
+         * @description 모든 로그인을 끊고 다시 로그인하지 못하게 한다. 카드는 지우지 않는다. 관리자는 정지할 수 없다. 이미 준 access 토큰은 끝날 때까지 쓸 수 있다.
+         */
+        put: operations["suspendAccount"];
+        post?: never;
+        /** 이용 정지 풀기 */
+        delete: operations["resumeAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -266,7 +310,7 @@ export interface components {
         TokenResponse: {
             /**
              * @description JWT(RS256). 사용자 토큰의 `sub`는 사용자 번호(UUID)이고 `aud`는 `stock-insight-api`다.
-             *     이메일이나 이름은 넣지 않는다. 서비스 토큰은 `sub`가 서비스 이름이고 `scope`가 `internal`이다.
+             *     관리자면 `admin`이 true다. 이메일이나 이름은 넣지 않는다. 서비스 토큰은 `sub`가 서비스 이름이고 `scope`가 `internal`이다.
              */
             access_token: string;
             /** @enum {string} */
@@ -295,6 +339,37 @@ export interface components {
             email: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @description 관리자 화면을 쓸 수 있는지. 화면을 고르는 데만 쓰고, 권한은 토큰으로 확인한다 */
+            admin?: boolean;
+        };
+        AdminAccount: {
+            /** Format: uuid */
+            user_id: string;
+            provider: components["schemas"]["Provider"];
+            /** Format: email */
+            email: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description 마지막으로 토큰을 받은 때
+             */
+            last_seen_at: string | null;
+            /**
+             * Format: date-time
+             * @description 정지되지 않았으면 null
+             */
+            suspended_at: string | null;
+            admin: boolean;
+        };
+        /** @description 관리자 API의 RFC 9457 오류 */
+        AdminProblem: {
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            /** @enum {string} */
+            code: "INVALID_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "ACCOUNT_NOT_FOUND" | "ACCOUNT_IS_ADMIN" | "INTERNAL_ERROR";
         };
         /** @description RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다. */
         Problem: {
@@ -307,6 +382,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description 오류 */
+        AdminProblem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["AdminProblem"];
+            };
+        };
         /** @description 다음 주소로 이동 */
         Redirect: {
             headers: {
@@ -576,6 +660,81 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Problem"];
+        };
+    };
+    searchAccounts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 없으면 빈 배열 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminAccount"][];
+                    };
+                };
+            };
+            401: components["responses"]["AdminProblem"];
+            403: components["responses"]["AdminProblem"];
+        };
+    };
+    suspendAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정지했거나 이미 정지됨 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AdminProblem"];
+            401: components["responses"]["AdminProblem"];
+            403: components["responses"]["AdminProblem"];
+            404: components["responses"]["AdminProblem"];
+            409: components["responses"]["AdminProblem"];
+        };
+    };
+    resumeAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 풀었거나 원래 정지되지 않음 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AdminProblem"];
+            401: components["responses"]["AdminProblem"];
+            403: components["responses"]["AdminProblem"];
+            404: components["responses"]["AdminProblem"];
         };
     };
 }

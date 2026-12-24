@@ -37,6 +37,8 @@ type client struct {
 	key    *rsa.PrivateKey
 	now    time.Time
 	woken  int
+	// 관리자 API가 쓰는 수집기. 공급원은 검사가 켠다.
+	collector *collect.Collector
 }
 
 func newClient(t *testing.T, db *pgxpool.Pool, now time.Time) *client {
@@ -57,23 +59,39 @@ func newClient(t *testing.T, db *pgxpool.Pool, now time.Time) *client {
 }
 
 func (c *client) start(db *pgxpool.Pool, jwks string) {
+	data := &store.Store{DB: db}
+	c.collector = collect.New(data)
+	c.collector.Now = func() time.Time { return c.now }
 	mux := http.NewServeMux()
 	(&api.API{
-		Store: &store.Store{DB: db},
-		Auth:  api.NewAuth(c.t.Context(), issuer, jwks),
-		Now:   func() time.Time { return c.now },
-		Wake:  func() { c.woken++ },
+		Store:     data,
+		Auth:      api.NewAuth(c.t.Context(), issuer, jwks),
+		Now:       func() time.Time { return c.now },
+		Wake:      func() { c.woken++ },
+		Collector: c.collector,
 	}).Routes(mux)
 	c.base = serve(c.t, mux)
 }
 
+// admin은 관리자 토큰이다.
+func (c *client) admin() string {
+	return c.signed(map[string]any{
+		"iss": issuer, "aud": "stock-insight-api", "sub": "1", "scope": []string{"openid"}, "admin": true,
+		"exp": time.Now().Add(time.Minute).Unix(),
+	})
+}
+
 func (c *client) token(scope, tokenIssuer, audience string, expires time.Time) string {
+	return c.signed(map[string]any{
+		"iss": tokenIssuer, "aud": audience, "sub": "1", "scope": []string{scope}, "exp": expires.Unix(),
+	})
+}
+
+func (c *client) signed(claims map[string]any) string {
 	c.t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: c.key}, (&jose.SignerOptions{}).WithHeader("kid", "1"))
 	must(c.t, err)
-	token, err := jwt.Signed(signer).Claims(map[string]any{
-		"iss": tokenIssuer, "aud": audience, "sub": "1", "scope": []string{scope}, "exp": expires.Unix(),
-	}).Serialize()
+	token, err := jwt.Signed(signer).Claims(claims).Serialize()
 	must(c.t, err)
 	return token
 }
@@ -211,7 +229,7 @@ func testQueries(t *testing.T, db *pgxpool.Pool) {
 	same(t, len(page["items"].([]any)[0].(map[string]any)["dates"].([]any)), `10`)
 	next := "/api/v1/internal/closing-prices?country=KR&limit=1&cursor=" + page["next_cursor"].(string) + "&revision=" + compact(t, page["revision"])
 	c.call(service, "GET", next, "", 200)
-	must(t, collector.Store.CancelSplit(t.Context(), "KR|035720", market.Date(2020, 1, 14)))
+	cancelSplit(t, collector.Store, "KR|035720", market.Date(2020, 1, 14))
 	same(t, c.call(service, "GET", next, "", 409)["code"], `"REVISION_CHANGED"`)
 
 	start := func(want int, keys ...string) map[string]any {

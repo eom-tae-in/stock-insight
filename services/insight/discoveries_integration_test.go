@@ -413,3 +413,17 @@ func testDiscoveryRace(t *testing.T, db *pgxpool.Pool) {
 	must(t, c.store.SaveDiscovery(t.Context(), slow, c.now, nil))
 	same(t, c.progress(slow.ID), "RUNNING COLLECTING 0/7 통과 <nil>")
 }
+
+func testAdminBudget(t *testing.T, db *pgxpool.Pool) {
+	c := newClient(t, db)
+	const path = "/api/v1/admin/discoveries/budget"
+	_, err := c.store.Spend(t.Context(), c.now.AddDate(0, 0, 1-c.now.Day()), 250_000_000, 1_000_000_000)
+	must(t, err)
+	budget := c.call(c.admin(), "GET", path, "", 200)
+	if budget["used_usd"] != 0.25 || budget["limit_usd"] != 10*float64(llm.MaxCost)/1e9 {
+		t.Errorf("budget = %v", budget)
+	}
+	c.call(c.valid("openid"), "GET", path, "", 403)
+	c.call(c.valid("internal"), "GET", path, "", 403)
+	c.call("", "GET", path, "", 401)
+}

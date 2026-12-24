@@ -12,7 +12,12 @@ import {
 } from 'vitest'
 import { NextRequest } from 'next/server'
 import { forwardToGateway } from './gateway'
-import type { WebSession } from './oidc/session'
+import { deleteUserSessions, type WebSession } from './oidc/session'
+
+vi.mock('./oidc/session', async load => ({
+  ...(await load<typeof import('./oidc/session')>()),
+  deleteUserSessions: vi.fn(async () => undefined),
+}))
 
 const session: WebSession = {
   accessToken: 'access',
@@ -120,6 +125,25 @@ describe('forwardToGateway', () => {
     expect(seen).toHaveLength(0)
     expect((await send(good)).status).toBe(200)
     expect(seen[0].body).toBe(body)
+  })
+
+  it('정지에 성공했을 때만 그 사람의 세션을 지운다', async () => {
+    const send = (method: string, path: string) =>
+      call(path, {
+        method,
+        headers: {
+          origin: 'http://localhost:3000',
+          'x-csrf-token': session.csrf,
+        },
+      })
+    answer = { status: 409, type: 'application/problem+json', body: '{}' }
+    await send('PUT', 'admin/accounts/someone/suspension')
+    answer = { status: 204, type: 'application/json', body: '' }
+    await send('DELETE', 'admin/accounts/someone/suspension')
+    await send('PUT', 'notices/someone/dismissal')
+    expect(deleteUserSessions).not.toHaveBeenCalled()
+    await send('PUT', 'admin/accounts/someone/suspension')
+    expect(deleteUserSessions).toHaveBeenCalledExactlyOnceWith('someone')
   })
 
   it('계정은 읽기만 한다', async () => {

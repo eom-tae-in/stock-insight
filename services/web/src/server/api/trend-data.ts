@@ -47,6 +47,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/interest/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 공급원의 상태 */
+        get: operations["getInterestStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/interest/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 받지 못한 시계열 */
+        get: operations["listInterestFailures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/interest/recollections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 다시 받기
+         * @description `series_keys`가 있으면 그 가운데 실패한 것만, 없으면 그 공급원의 실패를 모두 다시 받고 막힘도 푼다.
+         */
+        post: operations["recollectInterest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/internal/collections": {
         parameters: {
             query?: never;
@@ -183,6 +237,65 @@ export interface components {
             /** @description 전년 대비(%). 일 보기는 늘 null */
             yoy_percent: number | null;
         };
+        /**
+         * @description OFF 설정하지 않음 · BLOCKED 공급원이 막아 쉬는 중 · LATE 와야 할 날의 값이 하루 넘게 오지 않음 · OK 정상
+         * @enum {string}
+         */
+        SourceState: "OFF" | "BLOCKED" | "LATE" | "OK";
+        SourceStatuses: {
+            items: {
+                source: components["schemas"]["Source"];
+                state: components["schemas"]["SourceState"];
+                /**
+                 * Format: date
+                 * @description 받은 값의 마지막 날. 받은 적이 없으면 null
+                 */
+                data_through: string | null;
+                /**
+                 * Format: date-time
+                 * @description BLOCKED일 때 다시 부를 때
+                 */
+                blocked_until: string | null;
+                series_count: number;
+                failed_count: number;
+                /** @description 이번 기간에 쓴 요청의 수와 한도 */
+                budget: {
+                    used: number;
+                    limit: number;
+                    /**
+                     * Format: date
+                     * @description 한도가 다시 채워지는 날. 공급원에 아직 묻지 않았으면 null
+                     */
+                    ends_on: string | null;
+                };
+            }[];
+        };
+        /** @enum {string} */
+        Source: "NAVER" | "GOOGLE";
+        Failures: {
+            items: {
+                series_key: components["schemas"]["SeriesKey"];
+                name: string;
+                reason: string;
+                /** @description 이어서 실패한 횟수 */
+                attempts: number;
+                /** Format: date-time */
+                last_failed_at: string | null;
+                /**
+                 * Format: date-time
+                 * @description 스스로 다시 시도할 때. 멈췄으면 null
+                 */
+                next_attempt_at: string | null;
+            }[];
+        };
+        Recollection: {
+            source: components["schemas"]["Source"];
+            series_keys?: components["schemas"]["SeriesKey"][];
+        };
+        Requeued: {
+            /** @description 줄에 다시 넣은 시계열의 수 */
+            requeued: number;
+        };
         /** @description RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다. */
         Problem: {
             type: string;
@@ -275,6 +388,77 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+        };
+    };
+    getInterestStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정한 순서대로 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceStatuses"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listInterestFailures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 멈춘 것부터, 최근에 실패한 순서로 200개까지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failures"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    recollectInterest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Recollection"];
+            };
+        };
+        responses: {
+            /** @description 줄에 넣었음. 받는 것은 뒤에서 한다 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requeued"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     startCollection: {

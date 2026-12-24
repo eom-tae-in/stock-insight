@@ -252,6 +252,18 @@ func (w *Worker) selecting(ctx context.Context, job *store.DiscoveryJob) (time.T
 	return w.now(), candidates, nil
 }
 
+func (w *Worker) month() time.Time {
+	now := w.now().UTC()
+	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+// Spending은 이번 달에 Claude에 쓴 돈과 한도(나노달러)다.
+func (w *Worker) Spending(ctx context.Context) (month time.Time, used, limit int64, err error) {
+	month = w.month()
+	used, err = w.store.Spent(ctx, month)
+	return month, used, w.budget, err
+}
+
 // choose는 30일 안에 고른 것이 있으면 그것을, 없으면 Claude에 묻는다. 이번 달 돈이 모자라면 affordable이 false다.
 func (w *Worker) choose(ctx context.Context, target, subject string) (names []string, affordable bool, err error) {
 	names, found, err := w.store.Selection(ctx, target, subject, w.now())
@@ -261,8 +273,7 @@ func (w *Worker) choose(ctx context.Context, target, subject string) (names []st
 	if w.selector == nil {
 		return nil, false, errNoSelector
 	}
-	now := w.now().UTC()
-	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	month := w.month()
 	// 먼저 적어야 부르다가 멈춰도 쓴 돈을 잊지 않는다.
 	affordable, err = w.store.Spend(ctx, month, llm.MaxCost, w.budget)
 	if !affordable || err != nil {

@@ -44,18 +44,26 @@ type Collector struct {
 	// YahooInterval은 Yahoo를 부르는 간격이다.
 	YahooInterval time.Duration
 
-	wake chan struct{}
+	wakeKR, wakeUS chan struct{}
 }
 
 // New는 실제 시계를 쓰는 Collector를 만든다.
 func New(s *store.Store) *Collector {
-	return &Collector{Store: s, Now: time.Now, YahooInterval: 3 * time.Second, wake: make(chan struct{}, 1)}
+	return &Collector{
+		Store: s, Now: time.Now, YahooInterval: 3 * time.Second,
+		wakeKR: make(chan struct{}, 1), wakeUS: make(chan struct{}, 1),
+	}
 }
 
-// Wake는 새로 부탁받은 수집을 바로 시작하게 한다.
-func (c *Collector) Wake() {
+// Wake는 새로 부탁받은 미국 종목의 수집을 바로 시작하게 한다.
+func (c *Collector) Wake() { notify(c.wakeUS) }
+
+// WakeKR은 받지 못한 국내 날짜를 바로 다시 묻게 한다.
+func (c *Collector) WakeKR() { notify(c.wakeKR) }
+
+func notify(wake chan struct{}) {
 	select {
-	case c.wake <- struct{}{}:
+	case wake <- struct{}{}:
 	default:
 	}
 }
@@ -90,13 +98,13 @@ func (c *Collector) runLocked(ctx context.Context) error {
 	defer loops.Wait()
 	defer cancel()
 	if c.FSC != nil {
-		loops.Go(func() { every(ctx, 20*time.Minute, nil, "kr prices", c.CollectKR) })
+		loops.Go(func() { every(ctx, 20*time.Minute, c.wakeKR, "kr prices", c.CollectKR) })
 	}
 	if c.Nasdaq != nil {
 		loops.Go(func() { every(ctx, 24*time.Hour, nil, "us symbols", c.CollectSymbols) })
 	}
 	if c.Yahoo != nil {
-		loops.Go(func() { every(ctx, time.Minute, c.wake, "us prices", c.CollectUS) })
+		loops.Go(func() { every(ctx, time.Minute, c.wakeUS, "us prices", c.CollectUS) })
 	}
 	loops.Go(func() { every(ctx, 24*time.Hour, nil, "clean", c.Clean) })
 	if c.Reconcile != nil {
@@ -307,7 +315,7 @@ func (c *Collector) collectOne(ctx context.Context, task *store.Task, expected t
 	case err != nil:
 		giveUp := errors.Is(err, market.ErrUnknownSymbol) || task.Attempts+1 >= maxAttempts
 		slog.Warn("us series failed", "series", task.SeriesKey, "attempts", task.Attempts+1, "error", err)
-		return false, c.Store.Fail(ctx, task, err, now.Add(retryAfter(task.Attempts)), giveUp)
+		return false, c.Store.Fail(ctx, task, err, now, now.Add(retryAfter(task.Attempts)), giveUp)
 	}
 	if err := c.Store.Unblock(ctx, ProviderYahoo); err != nil {
 		return false, err
@@ -330,4 +338,92 @@ func retryAfter(attempts int) time.Duration {
 		wait *= 5
 	}
 	return min(wait, 2*time.Hour)
+}
+
+// Status는 관리자 화면에 보여 줄 공급원의 상태다.
+type Status struct {
+	Source       string
+	State        string
+	DataThrough  *time.Time
+	BlockedUntil *time.Time
+	Count        int
+	Failed       int
+}
+
+// 앞에 있을수록 먼저 살펴볼 것이다.
+const (
+	StateBlocked = "BLOCKED"
+	StateLate    = "LATE" // 와야 할 날의 값이 하루 넘게 오지 않았다
+	StateOK      = "OK"
+	StateOff     = "OFF" // 설정하지 않아 부르지 않는다
+)
+
+// Statuses는 국내, 미국, 지수의 상태다. 지수는 두 공급원에서 받으므로 더 나쁜 쪽을 따른다.
+func (c *Collector) Statuses(ctx context.Context) ([]Status, error) {
+	now := c.Now()
+	totals, err := c.Store.Totals(ctx)
+	if err != nil {
+		return nil, err
+	}
+	statuses := make([]Status, 3)
+	for i, source := range []string{market.KR, market.US, market.Index} {
+		total := totals[source]
+		statuses[i] = Status{Source: source, State: StateOff, DataThrough: total.Through, Count: total.Count, Failed: total.Failed}
+	}
+	kr, us, index := &statuses[0], &statuses[1], &statuses[2]
+	if c.FSC != nil {
+		today := market.DateIn(now, market.Seoul)
+		missing, err := c.Store.FirstMissingKRDay(ctx, today.AddDate(0, 0, -14), today)
+		if err != nil {
+			return nil, err
+		}
+		kr.State = StateOK
+		// 하루 전에 이미 물을 수 있던 날이 아직 비어 있으면 늦은 것이다.
+		if kr.DataThrough == nil || missing != nil && now.Add(-24*time.Hour).After(readyAt(*missing)) {
+			kr.State = StateLate
+		}
+	}
+	if c.Yahoo != nil {
+		until, err := c.Store.BlockedUntil(ctx, ProviderYahoo)
+		if err != nil {
+			return nil, err
+		}
+		expected, err := c.Store.ExpectedUSDay(ctx, yahoo.Settled(now.Add(-24*time.Hour)))
+		if err != nil {
+			return nil, err
+		}
+		us.State = StateOK
+		switch {
+		case now.Before(until):
+			us.State, us.BlockedUntil = StateBlocked, &until
+		case us.DataThrough == nil || us.DataThrough.Before(expected):
+			us.State = StateLate
+		}
+	}
+	index.State, index.BlockedUntil = us.State, us.BlockedUntil
+	if severity[kr.State] > severity[us.State] {
+		index.State, index.BlockedUntil = kr.State, kr.BlockedUntil
+	}
+	return statuses, nil
+}
+
+var severity = map[string]int{StateOff: 0, StateOK: 1, StateLate: 2, StateBlocked: 3}
+
+// Recollect는 관리자가 누른 다시 받기다. keys가 비어 있으면 그 공급원의 실패를 모두 다시 받고 막힘도 푼다.
+func (c *Collector) Recollect(ctx context.Context, source string, keys []string) (requeued int, err error) {
+	if source != market.KR { // 국내는 시장 전체를 날짜로 받으므로 종목마다 실패하지 않는다
+		if len(keys) == 0 {
+			if err := c.Store.Unblock(ctx, ProviderYahoo); err != nil {
+				return 0, err
+			}
+		}
+		if requeued, err = c.Store.Retry(ctx, source, keys, c.Now()); err != nil {
+			return 0, err
+		}
+		c.Wake()
+	}
+	if source != market.US {
+		c.WakeKR()
+	}
+	return requeued, nil
 }

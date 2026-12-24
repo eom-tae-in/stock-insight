@@ -27,23 +27,23 @@ spring:
             - id: auth
               uri: ${AUTH_URL}
               predicates:
-                - Path=/api/v1/account
+                - Path=/api/v1/account,/api/v1/admin/accounts/**
             - id: analysis
               uri: ${ANALYSIS_URL}
               predicates:
-                - Path=/api/v1/cards/**,/api/v1/usage,/api/v1/collection-requests,/api/v1/discovery-requests,/api/v1/series-views,/api/v1/popular,/api/v1/evidence-default
+                - Path=/api/v1/cards/**,/api/v1/usage,/api/v1/collection-requests,/api/v1/discovery-requests,/api/v1/series-views,/api/v1/popular,/api/v1/evidence-default,/api/v1/notices/**,/api/v1/admin/notices/**,/api/v1/admin/card-counts
             - id: market-data
               uri: ${MARKET_DATA_URL}
               predicates:
-                - Path=/api/v1/stocks,/api/v1/price-series
+                - Path=/api/v1/stocks,/api/v1/price-series,/api/v1/admin/prices/**
             - id: trend-data
               uri: ${TREND_DATA_URL}
               predicates:
-                - Path=/api/v1/interest-keys,/api/v1/interest-series
+                - Path=/api/v1/interest-keys,/api/v1/interest-series,/api/v1/admin/interest/**
             - id: insight
               uri: ${INSIGHT_URL}
               predicates:
-                - Path=/api/v1/relations/**,/api/v1/discoveries/**
+                - Path=/api/v1/relations/**,/api/v1/discoveries/**,/api/v1/admin/discoveries/**
 gateway:
   requests-per-minute: ${REQUESTS_PER_MINUTE:120}
 management:

@@ -31,6 +31,7 @@ func TestIntegration(t *testing.T) {
 		"미국 분할 당일":             testUSSplitDay,
 		"미국 종목 목록":             testUSSymbols,
 		"검색과 내부 조회":            testQueries,
+		"관리자":                  testAdmin,
 		"토큰 확인":                testTokens,
 		"국내 이벤트":               testKREvents,
 		"구독에 따른 갱신과 삭제":        testSubscriptions,

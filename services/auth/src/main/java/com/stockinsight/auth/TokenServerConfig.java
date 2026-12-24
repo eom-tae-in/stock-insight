@@ -197,9 +197,14 @@ class TokenServerConfig {
         return context -> {
             if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
                 boolean service = AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType());
-                // 코드를 받은 뒤 토큰으로 바꾸기 전에 탈퇴했을 수 있다.
-                if (!service && accounts.find(UUID.fromString(context.getPrincipal().getName())).isEmpty()) {
-                    throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
+                if (!service) {
+                    // 코드를 받은 뒤 토큰으로 바꾸기 전에 탈퇴하거나 정지됐을 수 있다.
+                    Account account = accounts.active(UUID.fromString(context.getPrincipal().getName()))
+                            .orElseThrow(() -> new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT));
+                    accounts.seen(account.id());
+                    if (account.admin()) {
+                        context.getClaims().claim("admin", true);
+                    }
                 }
                 // List.of()는 DB에 저장한 뒤 다시 읽지 못한다. Spring이 허용한 형식만 읽는다.
                 context.getClaims().audience(new ArrayList<>(List.of(API_AUDIENCE)));

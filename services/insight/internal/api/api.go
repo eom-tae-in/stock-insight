@@ -39,6 +39,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/discoveries/{discovery_id}", a.Auth.allow(a.getDiscovery, scopeUser))
 	mux.HandleFunc("GET /api/v1/discoveries/{discovery_id}/results", a.Auth.allow(a.listDiscoveryResults, scopeUser))
 	mux.HandleFunc("POST /api/v1/internal/discoveries", a.Auth.allow(a.startDiscovery, scopeInternal))
+	mux.HandleFunc("GET /api/v1/admin/discoveries/budget", a.Auth.allow(a.getDiscoveryBudget, scopeAdmin))
 }
 
 // problem은 RFC 9457 오류다. 그 밖의 오류는 기록만 하고 500으로 답한다.
@@ -114,4 +115,14 @@ func parseQuery(r *http.Request) (url.Values, error) {
 
 func validKey(key string) bool {
 	return key != "" && utf8.RuneCountInString(key) <= 300 && !strings.ContainsRune(key, 0) && utf8.ValidString(key)
+}
+
+func (a *API) getDiscoveryBudget(w http.ResponseWriter, r *http.Request) error {
+	month, used, limit, err := a.Discoveries.Spending(r.Context())
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, map[string]any{
+		"month": month.Format(time.DateOnly), "used_usd": float64(used) / 1e9, "limit_usd": float64(limit) / 1e9,
+	})
 }

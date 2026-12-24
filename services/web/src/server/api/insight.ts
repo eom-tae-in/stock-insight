@@ -110,6 +110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/discoveries/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 이번 달 후보 추천에 쓴 돈 */
+        get: operations["getDiscoveryBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/internal/discoveries": {
         parameters: {
             query?: never;
@@ -274,6 +291,15 @@ export interface components {
             leveraged: boolean;
             market_cap: number | null;
             average_trading_value: number | null;
+        };
+        DiscoveryBudget: {
+            /**
+             * Format: date
+             * @description 이번 달의 첫날
+             */
+            month: string;
+            used_usd: number;
+            limit_usd: number;
         };
         /** @description RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다. */
         Problem: {
@@ -468,6 +494,28 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+        };
+    };
+    getDiscoveryBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이번 달(UTC). 한 달 한도와 같은 기준이다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryBudget"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     startDiscovery: {

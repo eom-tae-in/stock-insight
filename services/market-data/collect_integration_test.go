@@ -156,7 +156,7 @@ func testKR(t *testing.T, db *pgxpool.Pool) {
 
 	// 분할을 취소하면 실제 거래가로 돌아가고, 다시 받아도 되살아나지 않는다.
 	split := market.Date(2020, 1, 14)
-	must(t, collector.Store.CancelSplit(t.Context(), "KR|035720", split))
+	cancelSplit(t, collector.Store, "KR|035720", split)
 	received, err := collector.FSC.Fetch(t.Context(), split)
 	must(t, err)
 	must(t, collector.Store.SaveDay(t.Context(), received, krNow))
@@ -472,4 +472,14 @@ func must(t *testing.T, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func cancelSplit(t *testing.T, s *store.Store, key string, date time.Time) {
+	t.Helper()
+	var id string
+	must(t, s.DB.QueryRow(t.Context(), `
+		SELECT s.id FROM splits s JOIN instruments i ON i.id = s.instrument_id
+		WHERE i.series_key = $1 AND s.date = $2`, key, date).Scan(&id))
+	_, err := s.DecideSplit(t.Context(), id, false)
+	must(t, err)
 }

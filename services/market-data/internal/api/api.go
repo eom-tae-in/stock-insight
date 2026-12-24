@@ -25,6 +25,8 @@ type API struct {
 	Now   func() time.Time
 	// Wake는 새 수집을 줄에 넣었을 때 부른다.
 	Wake func()
+	// Collector는 관리자 화면이 상태를 보고 다시 받게 할 때만 쓴다.
+	Collector *collect.Collector
 }
 
 // Routes는 주소를 등록한다.
@@ -34,6 +36,12 @@ func (a *API) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/internal/collections", a.Auth.allow(a.startCollection, scopeInternal))
 	mux.HandleFunc("GET /api/v1/internal/stocks", a.Auth.allow(a.listStocks, scopeInternal))
 	mux.HandleFunc("GET /api/v1/internal/closing-prices", a.Auth.allow(a.listClosingPrices, scopeInternal))
+	mux.HandleFunc("GET /api/v1/admin/prices/status", a.Auth.allow(a.getCollectionStatus, scopeAdmin))
+	mux.HandleFunc("GET /api/v1/admin/prices/failures", a.Auth.allow(a.listFailures, scopeAdmin))
+	mux.HandleFunc("POST /api/v1/admin/prices/recollections", a.Auth.allow(a.recollect, scopeAdmin))
+	mux.HandleFunc("GET /api/v1/admin/prices/splits", a.Auth.allow(a.listSplits, scopeAdmin))
+	mux.HandleFunc("PUT /api/v1/admin/prices/splits", a.Auth.allow(a.putSplit, scopeAdmin))
+	mux.HandleFunc("PATCH /api/v1/admin/prices/splits/{split_id}", a.Auth.allow(a.decideSplit, scopeAdmin))
 }
 
 // problem은 RFC 9457 오류다. 그 밖의 오류는 기록만 하고 500으로 답한다.

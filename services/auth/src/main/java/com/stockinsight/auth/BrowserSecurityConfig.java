@@ -17,6 +17,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.FormHttpMessageConverter;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
@@ -37,6 +39,7 @@ import org.springframework.security.oauth2.core.http.converter.OAuth2AccessToken
 import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
@@ -53,6 +56,8 @@ class BrowserSecurityConfig {
     private static final Set<String> NOT_OURS =
             Set.of("authorization_request_not_found", "invalid_request", "client_registration_not_found");
 
+    private static final String ADMIN = "/api/v1/admin/";
+
     private final AuthProperties properties;
 
     BrowserSecurityConfig(AuthProperties properties) {
@@ -62,16 +67,24 @@ class BrowserSecurityConfig {
     @Bean
     @Order(2)
     SecurityFilterChain api(HttpSecurity http) {
+        JwtAuthenticationConverter authorities = new JwtAuthenticationConverter();
+        authorities.setJwtGrantedAuthoritiesConverter(new ApiAuthorities());
         return http
                 .securityMatcher("/api/**")
                 // 서비스 토큰(scope=internal)은 사용자가 아니므로 받지 않는다.
-                .authorizeHttpRequests(requests -> requests.anyRequest().hasAuthority("SCOPE_openid"))
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(ADMIN + "**").access(AuthorizationManagers.allOf(
+                                AuthorityAuthorizationManager.hasAuthority("SCOPE_openid"),
+                                AuthorityAuthorizationManager.hasAuthority(ApiAuthorities.ADMIN)))
+                        .anyRequest().hasAuthority("SCOPE_openid"))
                 .oauth2ResourceServer(server -> server
-                        .jwt(jwt -> {})
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(authorities))
                         .authenticationEntryPoint((request, response, exception) ->
                                 response.sendError(HttpStatus.UNAUTHORIZED.value()))
                         .accessDeniedHandler((request, response, exception) ->
-                                response.sendError(HttpStatus.UNAUTHORIZED.value())))
+                                response.sendError(request.getRequestURI().startsWith(ADMIN)
+                                        ? HttpStatus.FORBIDDEN.value()
+                                        : HttpStatus.UNAUTHORIZED.value())))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
@@ -134,7 +147,10 @@ class BrowserSecurityConfig {
         }
         SocialIdentity identity = SocialIdentity.from((OAuth2AuthenticationToken) authentication);
         Optional<UUID> userId = accounts.signIn(identity);
-        if (userId.isPresent()) {
+        if (userId.isPresent() && accounts.active(userId.get()).isEmpty()) {
+            request.getSession().invalidate();
+            response.sendRedirect(flow.errorUrl("account_suspended"));
+        } else if (userId.isPresent()) {
             login.signIn(userId.get(), request, response);
             response.sendRedirect(flow.authorizeUrl(properties));
         } else {

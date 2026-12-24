@@ -16,6 +16,9 @@ class WithdrawalTest extends ServiceTest {
         saveAs(other, "KEYWORDS", CHIPS, NVDA);
         send("POST", "/api/v1/collection-requests", Map.of("series_key", GOOGLE, "purpose", "SAVE"));
         send("PUT", "/api/v1/evidence-default", Map.of("return_basis", "EXCESS"));
+        UUID notice = jdbc.queryForObject(
+                "insert into notices (level, title, body) values ('INFO', '공지', '내용') returning id", UUID.class);
+        send("PUT", "/api/v1/notices/" + notice + "/dismissal", null);
         assertThat(rows(userId)).allSatisfy((table, count) -> assertThat(count).as(table).isPositive());
 
         assertThat(erase(SERVICES.serviceToken("auth"), userId).status()).isEqualTo(204);

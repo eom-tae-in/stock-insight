@@ -44,6 +44,7 @@ const ERRORS: Readonly<Record<string, readonly [string, string]>> = {
     '로그인을 취소했어요',
     '다시 시도하거나 다른 방법으로 로그인해 주세요.',
   ],
+  suspended: ['이용이 정지된 계정이에요', '이유가 궁금하면 문의해 주세요.'],
   auth_error: [
     '로그인하지 못했어요',
     '잠시 뒤 다시 시도하거나 다른 방법으로 로그인해 주세요.',
@@ -62,6 +63,7 @@ export default async function LoginPage({
   const { next, error, notice } = await searchParams
   const target = safeOidcNext(typeof next === 'string' ? next : null)
   const failure = error ? (ERRORS[error] ?? ERRORS.auth_error) : undefined
+  const contact = process.env.WEB_CONTACT_EMAIL
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-5 py-10">
       <Brand />
@@ -80,7 +82,17 @@ export default async function LoginPage({
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             <div>
               <p className="font-semibold">{failure[0]}</p>
-              <p>{failure[1]}</p>
+              <p>
+                {failure[1]}
+                {error === 'suspended' && contact && (
+                  <>
+                    {' '}
+                    <a href={`mailto:${contact}`} className="underline">
+                      {contact}
+                    </a>
+                  </>
+                )}
+              </p>
             </div>
           </div>
         )}
