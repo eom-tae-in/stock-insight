@@ -14,6 +14,8 @@ Oracle 서버 두 대에 k3s를 올리고 DNS와 TLS는 Cloudflare를 쓰기로 
 
 - 서버 안의 `cloudflared`가 Cloudflare로 먼저 연결하고, 요청은 그 연결로 들어온다(Cloudflare Tunnel). 서버의 80과 443은 열지 않는다. 인증서는 Cloudflare가 만들고 갱신한다.
 - `cloudflared`는 k3s에 든 Traefik에 넘기고, 어떤 주소를 어느 서비스로 보낼지는 지금처럼 Ingress가 정한다.
+- `auth`는 브라우저가 로그인하는 동안 쓰는 주소 다섯 개만 연다. 토큰을 받는 주소와 공개 열쇠는 서비스들이 안쪽 주소로 쓰므로 밖에서는 404다.
+- 로그인을 시작하는 두 주소는 IP마다 1분에 60번까지만 받는다. 부를 때마다 `auth`의 메모리와 Redis에 기록이 남기 때문이다. 통신사는 여러 사람이 IP 하나를 같이 쓰므로 넉넉하게 두었다.
 - HTTP로 온 요청은 HTTPS로 보내고 TLS 1.2부터 받는다.
 
 **서버**
