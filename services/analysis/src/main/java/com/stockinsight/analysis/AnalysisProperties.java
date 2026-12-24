@@ -32,6 +32,9 @@ record AnalysisProperties(Services services, Saved saved, Daily daily, Mail mail
         }
     }
 
-    /** webUrl은 메일에 넣는 링크의 앞부분, dailyLimit은 메일 업체가 하루에 받아 주는 통 수다. */
-    record Mail(String from, URI webUrl, int dailyLimit) {}
+    /**
+     * webUrl은 메일에 넣는 링크의 앞부분, dailyLimit은 메일 업체가 하루에 받아 주는 통 수다.
+     * dailyConfirmations는 그중 확인 메일에 쓸 수 있는 통 수다.
+     */
+    record Mail(String from, URI webUrl, int dailyLimit, int dailyConfirmations, int confirmationsPerAddress) {}
 }

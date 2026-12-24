@@ -43,11 +43,21 @@ class Mailer {
     }
 
     Result send(String address, Mail mail) {
+        return send(address, mail, 0);
+    }
+
+    /** 확인 메일은 하루 한도의 일부만 쓴다. 누가 많이 보내도 주간 요약이 갈 자리는 남는다. */
+    Result sendConfirmation(String address, Mail mail) {
+        return send(address, mail, 1);
+    }
+
+    private Result send(String address, Mail mail, int confirmations) {
         LocalDate today = days.today();
         if (jdbc.update("""
-                insert into mail_counts as c (day, sent) values (?, 1)
-                on conflict (day) do update set sent = c.sent + 1 where c.sent < ?
-                """, today, properties.dailyLimit()) == 0) {
+                insert into mail_counts as c (day, sent, confirmations) values (?, 1, ?)
+                on conflict (day) do update set sent = c.sent + 1, confirmations = c.confirmations + excluded.confirmations
+                where c.sent < ? and (excluded.confirmations = 0 or c.confirmations < ?)
+                """, today, confirmations, properties.dailyLimit(), properties.dailyConfirmations()) == 0) {
             return Result.LIMIT_REACHED;
         }
         try {
@@ -57,7 +67,8 @@ class Mailer {
             if (!neverSent(exception)) {
                 return Result.FAILED;
             }
-            jdbc.update("update mail_counts set sent = sent - 1 where day = ?", today);
+            jdbc.update("update mail_counts set sent = sent - 1, confirmations = confirmations - ? where day = ?",
+                    confirmations, today);
             return Result.UNAVAILABLE;
         }
     }

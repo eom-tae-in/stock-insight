@@ -137,6 +137,6 @@ function failure(error: Error): string {
   const code = error instanceof ApiError ? error.code : undefined
   if (code === 'INVALID_REQUEST') return '메일 주소를 다시 확인해 주세요.'
   if (code === 'DAILY_LIMIT_EXCEEDED')
-    return '확인 메일은 하루에 5번까지 보낼 수 있어요. 내일 다시 시도해 주세요.'
+    return '확인 메일을 오늘은 더 보낼 수 없어요. 내일 다시 시도해 주세요.'
   return '지금은 메일을 보낼 수 없어요. 나중에 다시 시도해 주세요.'
 }

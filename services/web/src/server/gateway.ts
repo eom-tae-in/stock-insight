@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server'
+import { readBody } from './body'
 import { OidcError, oidcConfig } from './oidc/config'
 import { checkCsrf, deleteUserSessions, type WebSession } from './oidc/session'
 
 const TIMEOUT_MS = 15_000
-const MAX_BODY_BYTES = 64 * 1024
 const PASSED_HEADERS = ['content-type', 'retry-after', 'location'] as const
 /** 브라우저가 부를 수 있는 API. 서비스끼리만 쓰는 internal은 여기서도 막는다. */
 const PUBLIC_RESOURCES: ReadonlySet<string> = new Set([
@@ -61,9 +61,7 @@ export async function forwardToGateway(
   const contentType = request.headers.get('content-type')
   if (contentType) headers.set('content-type', contentType)
 
-  const body = hasBody ? await request.arrayBuffer() : undefined
-  if (body && body.byteLength > MAX_BODY_BYTES)
-    throw new OidcError('BODY_TOO_LARGE', 413)
+  const body = hasBody ? await readBody(request) : undefined
 
   const response = await fetch(target, {
     method: request.method,
