@@ -115,6 +115,10 @@ const allowed = {
     'infra/local/compose.yaml',
     `services:\n  auth:\n    build: ../../services/auth\n`,
   ],
+  'Compose PostgreSQL 이미지': [
+    'infra/local/compose.yaml',
+    `services:\n  postgres:\n    build: ../postgres\n`,
+  ],
 }
 for (const [name, [file, content]] of Object.entries(allowed))
   test(`허용한다: ${name}`, () =>

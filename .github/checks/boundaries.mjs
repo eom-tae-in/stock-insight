@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { folderOf } from './images.mjs'
 
 const SERVICES = [
   'web',
@@ -80,7 +81,7 @@ export function findViolations(root, files) {
         )
           report(`다른 서비스의 Go 패키지를 쓴다: ${service}`)
     for (const [, , service] of text.matchAll(OTHER_PATH))
-      if (owner !== 'contracts' && owner !== `services/${service}`)
+      if (owner !== 'contracts' && owner !== folderOf(service))
         report(`다른 서비스의 파일 경로를 쓴다: ${service}`)
   }
   return violations
@@ -129,7 +130,7 @@ function checkCompose(file, text, report) {
   for (const line of text.split('\n')) {
     service = line.match(/^ {2}([\w-]+):\s*$/)?.[1] ?? service
     const build = line.match(/^\s+build:\s*(.*?)\s*$/)
-    if (build && resolve(file, build[1] || '.') !== `services/${service}`)
+    if (build && resolve(file, build[1] || '.') !== folderOf(service))
       report(`${service}의 이미지 빌드 입력이 자기 폴더가 아니다`)
     if (/^\s+additional_contexts:/.test(line))
       report(`${service}가 빌드 입력을 추가로 받는다`)
