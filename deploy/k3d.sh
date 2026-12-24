@@ -12,7 +12,7 @@ case ${1:-} in
     # shellcheck disable=SC2086
     k3d cluster list stock-insight >/dev/null 2>&1 || k3d cluster create --config k3d.yaml ${K3D_ARGS:-}
     images=
-    for service in web api-gateway auth analysis market-data trend-data insight; do
+    for service in web api-gateway auth analysis market-data trend-data insight postgres; do
       images="$images stock-insight/$service:local"
     done
     # shellcheck disable=SC2086

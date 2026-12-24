@@ -56,7 +56,7 @@ jobs:
           docker build --tag "$IMAGE" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            "services/$SERVICE"
+            "$(node .github/checks/images.mjs folder "$SERVICE")"
           docker push "$IMAGE"
 
   pull-request:

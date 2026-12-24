@@ -24,7 +24,8 @@ x-web-client-secret: &web-client-secret ${AUTH_WEB_CLIENT_SECRET:-local-web}
 
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: stock-insight/postgres:local
+    build: ../postgres
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-local-auth}

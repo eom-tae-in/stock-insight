@@ -24,3 +24,6 @@ images:
   - name: stock-insight/insight
     newName: ghcr.io/eom-tae-in/stock-insight/insight
     newTag: none
+  - name: stock-insight/postgres
+    newName: ghcr.io/eom-tae-in/stock-insight/postgres
+    newTag: none
