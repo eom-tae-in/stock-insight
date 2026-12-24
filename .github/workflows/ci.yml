@@ -87,6 +87,7 @@ jobs:
           done
       - name: 배포할 이미지가 GHCR에 있는지 확인
         if: needs.scope.outputs.kind == 'images'
+        shell: bash # 목록을 못 읽으면 실패하게 pipefail을 켠다
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
