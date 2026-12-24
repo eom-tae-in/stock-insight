@@ -16,7 +16,7 @@
 | 3-A 로그인                | 가짜 소셜 로그인으로 완성 ([#92](https://github.com/eom-tae-in/stock-insight/issues/92)). 실제 Google·카카오·네이버 로그인 확인이 남음                                                                                                                                            |
 | 3-B 주가 수집             | 진행 중. 수집, 분할 보정, 조회 API 완성 ([#95](https://github.com/eom-tae-in/stock-insight/issues/95)). 이벤트와 구독 완성 ([#96](https://github.com/eom-tae-in/stock-insight/issues/96)). 미국은 실제 데이터로 분할 확인함. 국내 실제 데이터의 분할 확인과 사흘 연속 수집이 남음 |
 | 3-C 관심도 수집           | 진행 중. 수집, 한도, 조회 API, 이벤트 완성 ([#99](https://github.com/eom-tae-in/stock-insight/issues/99)). 예시 응답으로만 확인함. 네이버와 SerpApi 인증키를 받은 뒤 실제 응답 확인과 사흘 연속 수집이 남음                                                                       |
-| 3-D 화면 디자인           | 시작 전                                                                                                                                                                                                                                                                           |
+| 3-D 화면 디자인           | 끝남 ([#101](https://github.com/eom-tae-in/stock-insight/issues/101)). PC와 모바일 화면은 [화면 명세 10장](./UI_SPEC.md), 차트 속도는 [ADR-0013](./adr/0013-web-and-charts.md). 실제 휴대폰의 차트 속도, 네이버 출처 표시 확인은 5-A에서, 약관 본문은 공개 전에 함                |
 
 ## 단계
 
