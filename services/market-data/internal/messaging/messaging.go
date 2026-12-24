@@ -117,6 +117,8 @@ func declare(channel *amqp.Channel) error {
 		// 옮기다가 잃지 않게 DLQ가 받은 뒤에 지운다. 이때는 넘치면 거절하는 설정이 함께 있어야 한다.
 		"x-dead-letter-strategy": "at-least-once",
 		"x-overflow":             "reject-publish",
+		// 연결이 끊긴 것도 실패로 세므로 RabbitMQ의 한도는 끈다. 횟수는 process가 센다.
+		"x-delivery-limit": -1,
 	}); err != nil {
 		return err
 	}
@@ -128,16 +130,25 @@ func declare(channel *amqp.Channel) error {
 	return nil
 }
 
-// relay는 outbox를 비우고 새 이벤트를 기다린다.
+var errBroker = errors.New("RabbitMQ로 보내지 못했다")
+
+// relay는 outbox를 비우고 새 이벤트를 기다린다. DB 오류로는 연결을 끊지 않는다.
+// 끊으면 처리하던 이벤트가 큐로 돌아가 다시 받기를 되풀이한다.
 func (m *Messenger) relay(ctx context.Context, channel *amqp.Channel) error {
 	for ctx.Err() == nil {
 		sent, err := m.Store.SendEvents(ctx, batchSize, m.Now(), func(events []store.Event) error {
-			return publish(ctx, channel, events)
+			if err := publish(ctx, channel, events); err != nil {
+				return fmt.Errorf("%w: %w", errBroker, err)
+			}
+			return nil
 		})
-		if err != nil {
+		switch {
+		case errors.Is(err, errBroker):
 			return err
-		}
-		if sent < batchSize {
+		case err != nil && ctx.Err() == nil:
+			slog.Warn("outbox is not reachable", "error", err)
+			sleep(ctx, m.RetryWait)
+		case sent < batchSize:
 			sleep(ctx, m.PollInterval)
 		}
 	}

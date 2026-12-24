@@ -40,7 +40,7 @@ func (s *Store) ReceiveSubscription(ctx context.Context, eventID string, change 
 	})
 }
 
-// follow는 구독이 바뀐 시계열을 마지막으로 쓴 날을 적는다. 구독이 있는데 받은 적이 없거나 지워졌으면 줄에 넣는다.
+// follow는 구독이 바뀐 시계열을 마지막으로 쓴 날을 적는다. 구독이 있는데 받은 적이 없거나 실패했으면 줄에 넣는다.
 func follow(ctx context.Context, tx pgx.Tx, seriesKey string, now time.Time) error {
 	today := market.DateIn(now, market.Seoul)
 	if _, err := tx.Exec(ctx, `
@@ -53,7 +53,8 @@ func follow(ctx context.Context, tx pgx.Tx, seriesKey string, now time.Time) err
 		INSERT INTO collections (instrument_id, state, next_attempt_at, last_used_on)
 		SELECT id, 'QUEUED', $2, $3 FROM instruments
 		WHERE series_key = $1 AND EXISTS (SELECT 1 FROM subscriptions WHERE series_key = $1 AND active)
-		ON CONFLICT DO NOTHING`, seriesKey, now, today)
+		ON CONFLICT (instrument_id) DO UPDATE SET state = 'QUEUED', attempts = 0, next_attempt_at = excluded.next_attempt_at
+		WHERE collections.state = 'FAILED'`, seriesKey, now, today)
 	return err
 }
 

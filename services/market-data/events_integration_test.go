@@ -21,6 +21,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -207,8 +208,12 @@ func testSubscriptions(t *testing.T, db *pgxpool.Pool) {
 		t.Errorf("state = %v", got)
 	}
 
-	// 구독이 있으면 오래돼도 지우지 않는다.
+	// 구독이 있으면 오래돼도 지우지 않는다. 전에 실패한 종목도 새로 저장하면 다시 받는다.
 	change(card2, true, 9)
+	_, err := db.Exec(t.Context(), "UPDATE collections SET state = 'FAILED', attempts = 4 WHERE instrument_id = $1", id)
+	must(t, err)
+	change(card1, true, 9)
+	expect(t, db, "SELECT state || attempts FROM collections WHERE instrument_id = "+fmt.Sprint(id), "QUEUED0")
 	now = now.AddDate(1, 0, 0)
 	must(t, collector.Clean(t.Context()))
 	expect(t, db, "SELECT count(*)::text FROM collections", "3")
@@ -400,6 +405,16 @@ func testMessaging(t *testing.T, db *pgxpool.Pool) {
 		t.Error("DLQ에 없다")
 	}
 
+	// DB가 멈춘 동안 온 이벤트는 DLQ로 가지 않고, DB가 돌아오면 반영된다.
+	resume := stopDatabase(t, db)
+	send("subscription.changed", subscription(eventID(), "US|NVDA", "INACTIVE", 4))
+	time.Sleep(5 * time.Second) // 0.1초마다 다시 하므로 RabbitMQ의 기본 한도인 20번을 넘긴다
+	resume()
+	eventually("SELECT string_agg(concat_ws(' ', active, version), ', ') FROM subscriptions", "f 4")
+	if _, found, err := channel.Get(messaging.DeadQueue, true); err != nil || found {
+		t.Errorf("DLQ가 비어 있어야 한다: %v %v", found, err)
+	}
+
 	// 연결이 끊긴 동안의 이벤트는 다시 이어진 뒤 간다.
 	code, _, err := broker.Exec(t.Context(), []string{"rabbitmqctl", "close_all_connections", "test"})
 	if must(t, err); code != 0 {
@@ -415,4 +430,23 @@ func testMessaging(t *testing.T, db *pgxpool.Pool) {
 	must(t, err)
 	sameText(t, next(), "prices.updated 3")
 	eventually("SELECT count(*)::text FROM outbox WHERE published_at IS NULL", "0")
+}
+
+// stopDatabase는 이 검사의 DB만 끊고 새 연결을 막는다. 돌려준 함수를 부르면 다시 열린다.
+func stopDatabase(t *testing.T, db *pgxpool.Pool) (resume func()) {
+	t.Helper()
+	config := db.Config().ConnConfig.Copy()
+	name := config.Database
+	config.Database = "postgres"
+	admin, err := pgx.ConnectConfig(t.Context(), config)
+	must(t, err)
+	_, err = admin.Exec(t.Context(), "ALTER DATABASE "+name+" ALLOW_CONNECTIONS false")
+	must(t, err)
+	_, err = admin.Exec(t.Context(), "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1", name)
+	must(t, err)
+	return func() {
+		_, err := admin.Exec(t.Context(), "ALTER DATABASE "+name+" ALLOW_CONNECTIONS true")
+		must(t, err)
+		must(t, admin.Close(t.Context()))
+	}
 }

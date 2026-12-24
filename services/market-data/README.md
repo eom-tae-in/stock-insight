@@ -6,8 +6,8 @@
 
 - 부르는 곳: `web`(`api-gateway`를 거침), `analysis`, `insight`
 - 부르는 대상: 금융위원회 공공데이터, Yahoo, Nasdaq Trader, `auth`(서명 열쇠, 서비스 토큰), `analysis`(구독 비교), RabbitMQ
-- 받을 이벤트(아직 없음): `subscription.changed`, `series.viewed`
-- 보낼 이벤트(아직 없음): `prices.updated`, `split.detected`
+- 받는 이벤트: `subscription.changed`, `series.viewed`
+- 보내는 이벤트: `prices.updated`, `split.detected`
 
 ## 가격이 만들어지는 길
 
@@ -50,6 +50,7 @@ go test -tags integration ./...   # 빈 PostgreSQL에 Flyway를 적용하고 확
 | `split.detected`                        | 보냄                                       | 분할을 가격에 반영하거나 취소했을 때                |
 | `subscription.changed`, `series.viewed` | 받음 (`analysis.events`, 큐 `market-data`) | 처리하지 못한 것은 `market-data.dead`에 30일 남는다 |
 
+- RabbitMQ는 받는 큐가 없는 이벤트를 버린다. 받는 서비스를 처음 켤 때는 내부 API로 전체를 한 번 받는다.
 - 상태 확인: `/livez`(살아 있음), `/readyz`(DB까지 준비됨)
 - DB 변경 파일은 `migrations/`에 둔다. 서비스가 켜지기 전에 Flyway 이미지가 적용한다.
 
