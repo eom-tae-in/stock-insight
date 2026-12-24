@@ -2,7 +2,7 @@
 
 - 작성: 2026-12-23. 새 구조의 전체 그림이다. 결정 이유는 [ADR](../adr/README.md)에 있다.
 - 서비스 7개는 저장소 하나의 `services/`에 두고 따로 빌드하고 배포한다. 폴더와 경계 검사는 [ADR-0024](../adr/0024-monorepo.md)에 있다.
-- **로그인만 만들었다.** `auth`와 `api-gateway`는 동작하고 `web`의 로그인이 연결됐다([로그인 길라잡이](../LOGIN_GUIDE.md)). `services/web`의 나머지는 옛 앱이고, `analysis`, `market-data`, `trend-data`, `insight`는 상태 확인만 되는 뼈대다. 옛 앱의 설명은 [옛 문서](../legacy/README.md)에 있다.
+- **로그인과 주가까지 만들었다.** `auth`와 `api-gateway`는 동작하고 `web`의 로그인이 연결됐다([로그인 길라잡이](../LOGIN_GUIDE.md)). `market-data`는 가격을 받아 지표와 함께 주지만 실제 공급원으로는 아직 확인하지 않았고, 이벤트는 주고받지 않는다. `services/web`의 나머지는 옛 앱이고, `analysis`, `trend-data`, `insight`는 상태 확인만 되는 뼈대다. 옛 앱의 설명은 [옛 문서](../legacy/README.md)에 있다.
 
 ## 1. 요청이 지나가는 길
 
