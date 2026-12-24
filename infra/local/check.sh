@@ -30,10 +30,18 @@ done
 code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/cards || true)
 if [ "$code" = 401 ]; then report 통과 "토큰 없는 요청은 401"; else report 실패 "토큰 없는 요청이 $code"; fi
 
-queues=$(inside rabbitmq rabbitmqctl -q list_queues name consumers)
+# RabbitMQ보다 먼저 켜진 서비스는 조금 뒤에 다시 연결하므로 1분까지 기다린다.
+consumers() {
+  inside rabbitmq rabbitmqctl -q list_queues name consumers | awk -v name="$1" '$1 == name { print $2 }'
+}
 for service in market-data trend-data insight; do
-  consumers=$(echo "$queues" | awk -v name="$service" '$1 == name { print $2 }')
-  if [ "$consumers" = 1 ]; then report 통과 "$service가 이벤트를 받는 중"; else report 실패 "$service 큐의 소비자가 ${consumers:-없음}"; fi
+  tries=0
+  while [ "$(consumers "$service")" != 1 ] && [ "$tries" -lt 20 ]; do
+    tries=$((tries + 1))
+    sleep 3
+  done
+  count=$(consumers "$service")
+  if [ "$count" = 1 ]; then report 통과 "$service가 이벤트를 받는 중"; else report 실패 "$service 큐의 소비자가 ${count:-없음}"; fi
 done
 
 # 서비스 계정마다 모든 DB에 접속해 본다. 자기 DB만 열려야 한다.
