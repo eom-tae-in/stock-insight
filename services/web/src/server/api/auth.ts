@@ -177,7 +177,12 @@ export interface paths {
         get: operations["getAccount"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * 탈퇴
+         * @description 계정과 모든 로그인을 바로 지운다. 되돌릴 수 없다. 카드와 설정은 이어서 `analysis`에 `eraseUser`로 지우게 하고,
+         *     `analysis`가 멈춰 있으면 살아난 뒤에 지운다. 이미 탈퇴했으면 401이다.
+         */
+        delete: operations["withdraw"];
         options?: never;
         head?: never;
         patch?: never;
@@ -550,6 +555,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Account"];
                 };
+            };
+            401: components["responses"]["Problem"];
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 탈퇴함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Problem"];
         };

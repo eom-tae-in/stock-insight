@@ -7,8 +7,13 @@ const PUBLIC_API_PATHS: ReadonlySet<string> = new Set([
   '/api/auth/oidc/callback',
 ])
 
-/** 로그인하지 않아도 보는 화면. 지어낸 예시만 있고 데이터를 부르지 않는다. */
-const PUBLIC_PAGES: ReadonlySet<string> = new Set(['/intro', '/example'])
+/** 로그인하지 않아도 보는 화면. 사용자의 데이터를 부르지 않는다. */
+const PUBLIC_PAGES: ReadonlySet<string> = new Set([
+  '/intro',
+  '/example',
+  '/terms',
+  '/privacy',
+])
 
 /** 로그인하지 않았으면 API에는 401 JSON을 주고, 화면은 로그인으로 보낸다. */
 export async function middleware(request: NextRequest) {

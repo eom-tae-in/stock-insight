@@ -23,7 +23,7 @@ class SigningKeyTest {
         String weak = Base64.getEncoder().encodeToString(privateKey(1024));
         assertThatThrownBy(() -> SigningKey.parse(weak)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> SigningKey.load(new AuthProperties(
-                URI.create(LoginTest.ISSUER), "", false, null, null, null, null, null, null)))
+                URI.create(LoginTest.ISSUER), null, "", false, null, null, null, null, null, null)))
                 .hasMessageContaining("AUTH_SIGNING_KEY");
     }
 

@@ -122,6 +122,20 @@ describe('forwardToGateway', () => {
     expect(seen[0].body).toBe(body)
   })
 
+  it('계정은 읽기만 한다', async () => {
+    expect((await call('account')).status).toBe(200)
+    await expect(
+      call('account', {
+        method: 'DELETE',
+        headers: {
+          origin: 'http://localhost:3000',
+          'x-csrf-token': session.csrf,
+        },
+      })
+    ).rejects.toMatchObject({ status: 404 })
+    expect(seen).toHaveLength(1)
+  })
+
   it('204를 그대로 준다', async () => {
     answer = { status: 204, type: 'application/json', body: '' }
     const response = await call('cards/1', {

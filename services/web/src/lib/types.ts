@@ -1,9 +1,11 @@
 import type { components as Analysis } from '@/server/api/analysis'
+import type { components as Auth } from '@/server/api/auth'
 import type { components as Insight } from '@/server/api/insight'
 import type { components as Market } from '@/server/api/market-data'
 import type { components as Trend } from '@/server/api/trend-data'
 
 // 약속서에서 만든 타입에 화면이 쓰는 이름을 붙인다. 손으로 다시 적지 않는다.
+export type Account = Auth['schemas']['Account']
 export type Card = Analysis['schemas']['Card']
 export type CardPage = Analysis['schemas']['CardPage']
 export type Collection = Analysis['schemas']['Collection']

@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("auth")
 public record AuthProperties(
         URI issuer,
+        URI analysisUrl,
         String signingKey,
         boolean allowTemporarySigningKey,
         Duration accessTokenTtl,

@@ -30,11 +30,11 @@ export async function approve(page: Page, id: string, email = '') {
 }
 
 export async function agree(page: Page) {
-  await expect(page.getByRole('heading', { name: '가입 동의' })).toBeVisible()
-  await page.getByLabel(/이용약관/).check()
-  await page.getByLabel(/개인정보처리방침/).check()
-  await page.getByLabel(/만 14세 이상/).check()
-  await page.getByRole('button', { name: '동의하고 가입하기' }).click()
+  await expect(
+    page.getByRole('heading', { name: '처음 오셨네요' })
+  ).toBeVisible()
+  await page.getByLabel('모두 동의해요').check()
+  await page.getByRole('button', { name: '시작하기' }).click()
 }
 
 /** 화면에서 새로 가입한다. */
@@ -92,15 +92,13 @@ export class User {
     )
     await page.getByLabel('사용자 번호').fill(randomUUID())
     await page.getByRole('button', { name: '동의하고 계속하기' }).click()
-    await page.getByLabel(/이용약관/).check()
-    await page.getByLabel(/개인정보처리방침/).check()
-    await page.getByLabel(/만 14세 이상/).check()
+    await page.getByLabel('모두 동의해요').check()
     // web은 자기가 시작한 로그인이 아니면 코드를 쓰지 않고 돌려보내므로, 지나가는 코드를 여기서 쓴다.
     // 리다이렉트로 온 요청은 page.route로 가로챌 수 없다.
     const callback = page.waitForRequest(request =>
       request.url().startsWith(CALLBACK)
     )
-    await page.getByRole('button', { name: '동의하고 가입하기' }).click()
+    await page.getByRole('button', { name: '시작하기' }).click()
     const code = new URL((await callback).url()).searchParams.get('code')
     expect(code).not.toBeNull()
     const tokens = await User.tokens(page.request, {

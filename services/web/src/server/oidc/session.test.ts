@@ -14,6 +14,7 @@ import { authStore, seal, unseal } from './store'
 import {
   createSession,
   deleteSession,
+  deleteUserSessions,
   readSession,
   sessionSchema,
   checkCsrf,
@@ -174,6 +175,19 @@ describe('OIDC protocol and Redis session', () => {
     ).toBe(false)
     expect(await readSession(created.id)).toBeNull()
     await database.unlock(`session:${created.id}`, 'ticket')
+  })
+
+  it('deletes every session of one user and leaves the others', async () => {
+    const { flow, url } = await login()
+    const tokens = await exchangeCode(url, flow)
+    const leaving = { ...tokens, subject: 'leaving-user' }
+    const phone = await createSession(leaving, '카카오 계정')
+    const laptop = await createSession(leaving, '카카오 계정')
+    const other = await createSession(tokens, '카카오 계정')
+    await deleteUserSessions('leaving-user')
+    expect(await readSession(phone.id)).toBeNull()
+    expect(await readSession(laptop.id)).toBeNull()
+    expect(await readSession(other.id)).not.toBeNull()
   })
 
   it('revokes the refresh token on logout', async () => {

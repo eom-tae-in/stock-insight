@@ -53,6 +53,7 @@ class LoginTest {
     private static final String NONCE = "nonce-0123456789abcdef";
     private static final String VERIFIER = "v".repeat(43);
     private static final FakeSocial SOCIAL = new FakeSocial();
+    static final FakeAnalysis ANALYSIS = new FakeAnalysis();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Database {
@@ -85,6 +86,9 @@ class LoginTest {
 
     @Autowired
     private ExpiredTokenCleanup cleanup;
+
+    @Autowired
+    private WithdrawalEraser eraser;
 
     private Browser browser;
 
@@ -307,6 +311,77 @@ class LoginTest {
 
         jdbc.update("delete from accounts where id = ?", UUID.fromString(subject(tokens)));
         assertThat(browser.getWithToken("/api/v1/account", access).statusCode()).as("지워진 계정").isEqualTo(401);
+    }
+
+    @Test
+    void withdrawalEndsEveryLoginAndErasesOtherServicesTwice() throws Exception {
+        Person person = person("leaving@example.com");
+        JsonNode phone = signUp("kakao", person);
+        String again = location(comeBack("kakao", person, location(browser.get(authorizeUrl("kakao")))));
+        JsonNode laptop = exchange(code(again));
+        JsonNode other = signUp("kakao", person(null));
+        String access = phone.get("access_token").asString();
+        UUID userId = UUID.fromString(subject(phone));
+
+        assertThat(browser.deleteWithToken("/api/v1/account", access).statusCode()).isEqualTo(204);
+        assertThat(accountsOf(person)).isZero();
+        assertThat(logins(phone)).isZero();
+        assertInvalidGrant(refresh(phone));
+        assertInvalidGrant(refresh(laptop));
+        assertThat(browser.deleteWithToken("/api/v1/account", access).statusCode()).as("이미 탈퇴함").isEqualTo(401);
+        assertThat(refresh(other).statusCode()).as("다른 사람은 그대로다").isEqualTo(200);
+
+        due(userId, "0 minutes");
+        eraser.run();
+        assertThat(ANALYSIS.erased).contains(userId);
+        assertThat(waiting(userId)).as("이미 준 토큰이 끝난 뒤 한 번 더 지운다").isEqualTo(1);
+        ANALYSIS.erased.clear();
+        due(userId, "13 minutes");
+        eraser.run();
+        assertThat(ANALYSIS.erased).contains(userId);
+        assertThat(waiting(userId)).isZero();
+
+        // 다시 가입하면 새 계정이다.
+        assertThat(subject(signUp("kakao", person))).isNotEqualTo(userId.toString());
+    }
+
+    @Test
+    void withdrawalWaitsForAnalysis() throws Exception {
+        JsonNode tokens = signUp("kakao", person(null));
+        UUID userId = UUID.fromString(subject(tokens));
+        ANALYSIS.down = true;
+        try {
+            assertThat(browser.deleteWithToken("/api/v1/account", tokens.get("access_token").asString()).statusCode())
+                    .isEqualTo(204);
+            due(userId, "13 minutes");
+            eraser.run();
+            assertThat(waiting(userId)).isEqualTo(1);
+        } finally {
+            ANALYSIS.down = false;
+        }
+        due(userId, "13 minutes");
+        eraser.run();
+        assertThat(ANALYSIS.erased).contains(userId);
+        assertThat(waiting(userId)).isZero();
+    }
+
+    @Test
+    void codeOfAWithdrawnPersonGivesNoToken() throws Exception {
+        Person person = person(null);
+        JsonNode tokens = signUp("kakao", person);
+        String code = code(location(comeBack("kakao", person, location(browser.get(authorizeUrl("kakao"))))));
+        jdbc.update("delete from accounts where id = ?", UUID.fromString(subject(tokens)));
+        assertInvalidGrant(token(codeForm(code)));
+        assertInvalidGrant(refresh(tokens));
+    }
+
+    private void due(UUID userId, String ago) {
+        jdbc.update("update withdrawals set next_attempt_at = now(), requested_at = now() - ?::interval where user_id = ?",
+                ago, userId);
+    }
+
+    private int waiting(UUID userId) {
+        return jdbc.queryForObject("select count(*) from withdrawals where user_id = ?", Integer.class, userId);
     }
 
     @Test

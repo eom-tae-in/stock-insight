@@ -106,6 +106,8 @@ services:
       AUTH_WEB_REDIRECT_URI: http://localhost:3000/api/auth/oidc/callback
       AUTH_WEB_HOME_URI: http://localhost:3000/
       AUTH_ANALYSIS_CLIENT_SECRET: local-analysis
+      # 탈퇴하면 카드와 설정을 지우게 한다.
+      ANALYSIS_URL: http://analysis:8080
       AUTH_MARKET_DATA_CLIENT_SECRET: local-market-data
       AUTH_TREND_DATA_CLIENT_SECRET: local-trend-data
       AUTH_INSIGHT_CLIENT_SECRET: local-insight
@@ -296,6 +298,7 @@ services:
       OIDC_CLIENT_ID: web
       OIDC_CLIENT_SECRET: *web-client-secret
       OIDC_ALLOW_LOCAL_HTTP: 'true'
+      WEB_CONTACT_EMAIL: ${WEB_CONTACT_EMAIL:-}
     ports:
       - 127.0.0.1:3000:3000
     depends_on:

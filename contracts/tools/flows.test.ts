@@ -361,11 +361,13 @@ describe('핵심 흐름', () => {
   it('흐름이 지나가지 않는 API와 이벤트를 알고 있다', () => {
     expect([...operations.keys()].filter(name => !called.has(name))).toEqual([
       'auth.getOpenidConfiguration',
+      'auth.withdraw',
       'analysis.getUsage',
       'analysis.listPopular',
       'analysis.getEvidenceDefault',
       'analysis.setEvidenceDefault',
       'analysis.clearEvidenceDefault',
+      'analysis.eraseUser',
       'analysis.listSubscriptionCounts',
       'analysis.listSubscriptions',
     ])

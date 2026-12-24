@@ -91,7 +91,7 @@ class BrowserSecurityConfig {
 
         return http
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health/**", "/signup", "/error").permitAll()
+                        .requestMatchers("/actuator/health/**", "/signup", "/signup.js", "/error").permitAll()
                         .anyRequest().denyAll())
                 .oauth2Login(social -> social
                         .authorizationEndpoint(endpoint -> endpoint
@@ -116,7 +116,7 @@ class BrowserSecurityConfig {
                                 response.sendError(HttpStatus.BAD_REQUEST.value())))
                 // 폼을 낸 뒤 web으로 돌아가므로 form-action에 web의 주소도 있어야 한다.
                 .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(
-                        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; "
+                        "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; "
                                 + "form-action 'self' " + webOrigin)))
                 .build();
     }

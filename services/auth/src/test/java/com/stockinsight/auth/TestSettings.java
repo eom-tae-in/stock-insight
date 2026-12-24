@@ -9,6 +9,7 @@ final class TestSettings {
 
     static void apply(BiConsumer<String, Supplier<Object>> add) {
         add.accept("AUTH_ISSUER", () -> LoginTest.ISSUER);
+        add.accept("ANALYSIS_URL", () -> LoginTest.ANALYSIS.url());
         add.accept("AUTH_ALLOW_TEMPORARY_SIGNING_KEY", () -> true);
         add.accept("AUTH_WEB_CLIENT_SECRET", () -> "web-secret");
         add.accept("AUTH_WEB_REDIRECT_URI", () -> "http://web.test/api/auth/oidc/callback");

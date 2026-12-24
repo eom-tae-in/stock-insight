@@ -13,6 +13,8 @@ import org.springframework.data.jpa.repository.Query;
 interface CardRepository extends JpaRepository<Card, UUID> {
     Optional<Card> findByIdAndUserId(UUID id, UUID userId);
 
+    List<Card> findByUserId(UUID userId);
+
     @Query("""
             select c from Card c
             where c.userId = :userId and c.collection = :collection
