@@ -1,5 +1,7 @@
 package com.stockinsight.analysis;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
@@ -7,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -45,7 +46,8 @@ final class WeeklyChanges {
         }
 
         private static String percent(double value) {
-            return String.format(Locale.ROOT, "%.1f%%", Math.abs(value));
+            // web의 toFixed와 같은 쪽으로 반올림한다. String.format은 185.45를 다르게 올린다.
+            return new BigDecimal(Math.abs(value)).setScale(1, RoundingMode.HALF_UP) + "%";
         }
     }
 

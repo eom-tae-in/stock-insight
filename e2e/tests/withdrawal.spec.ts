@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { compose, interestKey, saveCard, signUp, sql } from './support'
+import { interestKey, saveCard, signUp, sql, start, stop } from './support'
 
 // 가입할 때 보는 약관과, 탈퇴하면 두 서비스와 세션에서 모두 지워지는 것을 본다.
 
@@ -59,7 +59,7 @@ test('탈퇴하면 모든 기기에서 로그아웃되고, analysis가 멈춰 �
   await page.getByRole('button', { name: '탈퇴하기' }).click()
 
   const cookies = await page.context().cookies()
-  compose('stop', 'analysis')
+  stop('analysis')
   try {
     await dialog.getByRole('button', { name: '탈퇴하기' }).click()
     await expect(page).toHaveURL('/login?notice=withdrawn')
@@ -69,7 +69,7 @@ test('탈퇴하면 모든 기기에서 로그아웃되고, analysis가 멈춰 �
     ).toBe('0')
     expect(rowsOf(user_id)).not.toBe('0')
   } finally {
-    compose('start', 'analysis')
+    start('analysis')
   }
 
   // 지우기 전의 쿠키를 되살려도 들어갈 수 없다.

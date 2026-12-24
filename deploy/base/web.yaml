@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app.kubernetes.io/name: web
+  ports:
+    - port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/component: service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web
+    spec:
+      containers:
+        - name: web
+          image: stock-insight/web
+          env:
+            - name: WEB_ORIGIN
+              valueFrom: { configMapKeyRef: { name: site, key: WEB_ORIGIN } }
+            - name: OIDC_ISSUER
+              valueFrom: { configMapKeyRef: { name: site, key: AUTH_ORIGIN } }
+            - name: OIDC_INTERNAL_URL
+              value: http://auth:8080
+            - name: OIDC_CLIENT_ID
+              value: web
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                { secretKeyRef: { name: web, key: OIDC_CLIENT_SECRET } }
+            - name: ANALYSIS_GATEWAY_URL
+              value: http://api-gateway:8080
+            - name: WEB_SESSION_REDIS_URL
+              value: redis://redis:6379
+            - name: WEB_SESSION_ENCRYPTION_KEY
+              valueFrom:
+                { secretKeyRef: { name: web, key: SESSION_ENCRYPTION_KEY } }
+            - name: WEB_CONTACT_EMAIL
+              valueFrom:
+                {
+                  configMapKeyRef:
+                    { name: site, key: WEB_CONTACT_EMAIL, optional: true },
+                }
+            - name: NODE_OPTIONS
+              value: --max-old-space-size=256
+          ports:
+            - containerPort: 3000
+          startupProbe:
+            tcpSocket: { port: 3000 }
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket: { port: 3000 }
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: { path: /login, port: 3000 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 448Mi }
+          volumeMounts:
+            - name: cache
+              mountPath: /app/.next/cache
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

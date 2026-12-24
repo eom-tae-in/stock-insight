@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+spec:
+  template:
+    spec:
+      containers:
+        - name: auth
+          env:
+            - name: AUTH_ALLOW_TEMPORARY_SIGNING_KEY
+              value: 'true'
+            - name: AUTH_ACCESS_TOKEN_TTL
+              value: 40s # 토큰이 끝난 뒤에도 로그인이 이어지는지 본다
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATIONURI
+              value: http://localhost:8090/google/authorize
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKENURI
+              value: http://fake-social:8080/google/token
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_JWKSETURI
+              value: http://fake-social:8080/google/jwks
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_AUTHORIZATIONURI
+              value: http://localhost:8090/kakao/authorize
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_TOKENURI
+              value: http://fake-social:8080/kakao/token
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_JWKSETURI
+              value: http://fake-social:8080/kakao/jwks
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_AUTHORIZATIONURI
+              value: http://localhost:8090/naver/authorize
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_TOKENURI
+              value: http://fake-social:8080/naver/token
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_USERINFOURI
+              value: http://fake-social:8080/naver/me

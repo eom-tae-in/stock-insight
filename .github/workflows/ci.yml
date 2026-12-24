@@ -39,6 +39,27 @@ jobs:
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+  deploy-config:
+    name: 배포 설정
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: 쿠버네티스 규격과 우리 규칙
+        shell: bash
+        run: |
+          for overlay in e2e prod; do
+            kubectl kustomize "deploy/overlays/$overlay" > "$RUNNER_TEMP/$overlay.yaml"
+            docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 \
+              -strict -summary -kubernetes-version 1.37.0 - < "$RUNNER_TEMP/$overlay.yaml"
+            node .github/checks/manifests.mjs "$overlay" < "$RUNNER_TEMP/$overlay.yaml"
+          done
+
   contracts:
     name: 약속서
     runs-on: ubuntu-24.04
@@ -125,10 +146,9 @@ jobs:
   stack:
     name: 전체 실행과 DB 경계
     runs-on: ubuntu-24.04-arm # 운영 서버와 같은 ARM
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       COMPOSE_FILE: infra/local/compose.yaml
-      AUTH_ACCESS_TOKEN_TTL: 40s # 토큰이 끝난 뒤에도 로그인이 이어지는지 본다
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -161,8 +181,28 @@ jobs:
             ${{ github.event_name == 'push' && 'market-data.cache-to=type=gha,mode=max,scope=market-data' || '' }}
             ${{ github.event_name == 'push' && 'trend-data.cache-to=type=gha,mode=max,scope=trend-data' || '' }}
             ${{ github.event_name == 'push' && 'insight.cache-to=type=gha,mode=max,scope=insight' || '' }}
-      - run: docker compose up --no-build --wait --wait-timeout 300
+      - name: Compose로 띄워 서비스와 DB 경계 확인
+        run: |
+          docker compose up --no-build --wait --wait-timeout 300
+          infra/local/check.sh
+      - if: failure()
+        run: docker compose ps --all && docker compose logs --tail 200
+      - run: docker compose down --volumes
+      - name: k3d와 kubectl 설치
+        run: |
+          cd "$(mktemp -d)"
+          curl -fsSLo k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-arm64
+          curl -fsSLo kubectl https://dl.k8s.io/release/v1.37.1/bin/linux/arm64/kubectl
+          sha256sum --check <<'EOF'
+          03cde5cf23e6e8e67de5a039ecf26e5b85aca82fba3e5d13dadf904cd218a250  k3d
+          ff749f4b78d9c4f1ec87307df9b50119ed819e2094aa9810cb9acffc3286c8c7  kubectl
+          EOF
+          sudo install k3d kubectl /usr/local/bin
+      - name: 배포 설정 그대로 k3d에 띄우기
+        run: deploy/k3d.sh up
       - run: infra/local/check.sh
+        env:
+          E2E_TARGET: k3d
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -170,15 +210,24 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: 핵심 흐름을 브라우저로 확인
         working-directory: e2e
+        env:
+          E2E_TARGET: k3d
         run: npm ci && npx playwright install --with-deps chromium && npm test
+      - name: 서버와 서비스가 쓴 메모리
+        run: kubectl top nodes && kubectl top pods --all-namespaces --sort-by=memory && df -h /
       - if: failure()
-        run: docker compose ps --all && docker compose logs --tail 200
+        run: |
+          kubectl get pods --all-namespaces -o wide
+          kubectl get events --all-namespaces --sort-by=.lastTimestamp | tail -50
+          for workload in $(kubectl -n stock-insight get statefulsets,deployments -o name); do
+            kubectl -n stock-insight logs "$workload" --all-containers --tail 100 --prefix || true
+          done
 
   # 브랜치 보호는 이 이름 하나만 본다. 검사를 더하면 needs에도 더한다.
   all-checks:
     name: all-checks
     if: always()
-    needs: [repository, contracts, web, java, go, stack]
+    needs: [repository, deploy-config, contracts, web, java, go, stack]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

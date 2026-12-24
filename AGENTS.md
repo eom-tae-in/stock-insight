@@ -49,6 +49,7 @@
 | 서비스 구조, 데이터 흐름 | `docs/architecture/OVERVIEW.md`                                    |
 | 작업 순서, 진행 상태     | `docs/ROADMAP.md`                                                  |
 | 실행 방법, 환경 변수     | `README.md`                                                        |
+| 배포 설정                | `deploy/README.md`                                                 |
 | API, 이벤트              | `contracts/`와 그 README                                           |
 | 공통 작업 규칙           | 이 파일                                                            |
 | 서비스별 작업 규칙       | `services/<이름>/AGENTS.md`. 틀은 `docs/SERVICE_GUIDE_TEMPLATE.md` |
@@ -81,16 +82,17 @@
 
 폴더마다 의존성을 따로 설치하고 그 폴더에서 검사한다.
 
-| 폴더                                                              | 명령                                                                                             |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 맨 위                                                             | `npm run format:check` (전체 포맷)                                                               |
-| `services/web`                                                    | `npm run check`, `npm run build`                                                                 |
-| `services/api-gateway`, `services/auth`, `services/analysis`      | `./gradlew --no-daemon build`, `./gradlew --no-daemon integrationTest`(Docker)                   |
-| `services/market-data`, `services/trend-data`, `services/insight` | `go test ./...`, `go test -tags integration ./...`(Docker)                                       |
-| 맨 위 (경계)                                                      | `node .github/checks/boundaries.mjs`, `node --test .github/checks/*.test.mjs`                    |
-| `infra/local`                                                     | `docker compose -f infra/local/compose.yaml up --build --wait` 뒤 `infra/local/check.sh`(Docker) |
-| `e2e`                                                             | 전체를 띄운 뒤 `npm test` ([방법](./e2e/README.md))                                              |
-| `contracts`                                                       | `npm run check`, `npm run lint:openapi`                                                          |
+| 폴더                                                              | 명령                                                                                                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 맨 위                                                             | `npm run format:check` (전체 포맷)                                                                                                   |
+| `services/web`                                                    | `npm run check`, `npm run build`                                                                                                     |
+| `services/api-gateway`, `services/auth`, `services/analysis`      | `./gradlew --no-daemon build`, `./gradlew --no-daemon integrationTest`(Docker)                                                       |
+| `services/market-data`, `services/trend-data`, `services/insight` | `go test ./...`, `go test -tags integration ./...`(Docker)                                                                           |
+| 맨 위 (경계)                                                      | `node .github/checks/boundaries.mjs`, `node --test .github/checks/*.test.mjs`                                                        |
+| `infra/local`                                                     | `docker compose -f infra/local/compose.yaml up --build --wait` 뒤 `infra/local/check.sh`(Docker)                                     |
+| `deploy`                                                          | `kubectl kustomize deploy/overlays/prod \| node .github/checks/manifests.mjs prod`, k3d로 띄우기([방법](./deploy/README.md), Docker) |
+| `e2e`                                                             | 전체를 띄운 뒤 `npm test` ([방법](./e2e/README.md))                                                                                  |
+| `contracts`                                                       | `npm run check`, `npm run lint:openapi`                                                                                              |
 
 - 바꾼 것에 필요한 검사만 돌린다. 문서만 바꿨으면 `npm run format:check`로 충분하다. 빌드에 필요한 환경 변수와 나머지 명령은 각 폴더의 README에 있다.
 - 처음 실행이 실패하면 원인을 찾아 최소한으로 고치고 최대 2번 다시 시도한다. 그래도 실패하면 멈추고 명령, 시도별 실패, 확인한 원인과 추측, 고친 것, 남은 오류, 다음 방법을 보고한다.

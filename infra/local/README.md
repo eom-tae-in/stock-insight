@@ -36,5 +36,5 @@ docker compose -f infra/local/compose.yaml -f infra/local/compose.real-social.ya
 다른 서비스는 컨테이너끼리만 연결된다. 모든 포트는 이 컴퓨터에서만 열린다.
 
 - 비밀번호는 로컬에서만 쓰는 기본값이 있다. 바꾸려면 `.env.example`을 `.env`로 복사한다.
-- DB와 계정은 [`infra/postgres/init.sh`](../postgres/init.sh)가 처음 한 번 만든다. 이 파일을 고치면 `down -v`로 지우고 다시 띄운다. E2E와 운영도 같은 파일을 쓸 예정이다.
-- 자동 검사가 PR마다 같은 구성을 ARM 러너에서 띄우고 `check.sh`를 실행한다.
+- DB와 계정은 [`infra/postgres/init.sh`](../postgres/init.sh)가 처음 한 번 만든다. 이 파일을 고치면 `down -v`로 지우고 다시 띄운다. k3d와 운영의 [배포 설정](../../deploy/README.md)도 같은 파일을 쓴다.
+- 자동 검사가 PR마다 같은 구성을 ARM 러너에서 띄우고 `check.sh`를 실행한다. 핵심 흐름은 k3d에서 확인한다.

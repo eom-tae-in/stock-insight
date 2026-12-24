@@ -23,6 +23,6 @@ AUTH_ACCESS_TOKEN_TTL=40s docker compose -f infra/local/compose.yaml up --build 
 cd e2e && npm ci && npx playwright install chromium && npm test
 ```
 
-`fake-social/`은 Google, 카카오, 네이버 로그인을 흉내 내는 서버다. Compose가 함께 띄운다.
+`fake-social/`은 Google, 카카오, 네이버 로그인을 흉내 내는 서버다. Compose와 k3d가 함께 띄운다.
 
-자동 검사가 PR마다 같은 순서로 실행한다([로컬 실행](../infra/local/README.md)). 5-C에서 배포 설정을 만들면 k3d로 옮긴다.
+자동 검사는 PR마다 배포 설정 그대로 k3d에 띄워 실행한다. 이 컴퓨터에서도 [k3d로 띄운 뒤](../deploy/README.md) `E2E_TARGET=k3d npm test`로 같은 검사를 할 수 있다.

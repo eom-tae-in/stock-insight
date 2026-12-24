@@ -1,0 +1,27 @@
+# 운영과 같은 k3s를 이 컴퓨터의 Docker에 띄운다. 서버 두 대에 메모리를 6GB씩 준다(ADR-0017).
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: stock-insight
+image: rancher/k3s:v1.37.4-k3s1
+servers: 1
+agents: 1
+ports:
+  - { port: '127.0.0.1:3000:30000', nodeFilters: ['server:0:direct'] } # web
+  - { port: '127.0.0.1:8080:30080', nodeFilters: ['server:0:direct'] } # api-gateway
+  - { port: '127.0.0.1:8081:30081', nodeFilters: ['server:0:direct'] } # auth
+  - { port: '127.0.0.1:8090:30090', nodeFilters: ['server:0:direct'] } # 가짜 소셜 로그인
+  - { port: '127.0.0.1:8025:30025', nodeFilters: ['server:0:direct'] } # 가짜 우편함
+options:
+  k3d:
+    disableLoadbalancer: true
+  k3s:
+    extraArgs:
+      # 디스크가 차도 넣어 둔 이미지를 지우거나 파드를 내쫓지 않게 한다. 이미지는 다시 받을 곳이 없다.
+      - arg: --kubelet-arg=image-gc-high-threshold=100
+        nodeFilters: ['all']
+      - arg: --kubelet-arg=eviction-hard=imagefs.available<1%,nodefs.available<1%
+        nodeFilters: ['all']
+  runtime:
+    serversMemory: 6g
+    agentsMemory: 6g

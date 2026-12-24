@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { compose, User } from './support'
+import { exec, User } from './support'
 import { addInterest, addMarket } from './sample-data'
 
 // 찾기 요청이 analysis를 거쳐 insight에서 실제로 계산되는지 본다. 화면을 거치지 않고 api-gateway를 바로 부른다.
@@ -52,10 +52,8 @@ test('관심도와 함께 움직인 국내 종목을 찾는다', async ({ page }
   })
 
   // 실제 키가 있으면 돈이 드므로 부르지 않는다.
-  const key = compose(
-    ...['exec', '-T', 'insight'],
-    ...['sh', '-c', 'echo "${ANTHROPIC_API_KEY:+있음}"']
-  )
+  const script = 'echo "${ANTHROPIC_API_KEY:+있음}"'
+  const key = exec('insight', 'sh', '-c', script)
   if (key === '') {
     await test.step('Claude를 부를 수 없으면 503이고 횟수를 되돌린다', async () => {
       const before = await user.send('GET', '/api/v1/usage')

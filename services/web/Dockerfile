@@ -18,6 +18,7 @@ COPY --from=build --chown=node:node /app/package.json /app/next.config.ts ./
 COPY --from=build --chown=node:node /app/node_modules node_modules
 COPY --from=build --chown=node:node /app/public public
 COPY --from=build --chown=node:node /app/.next .next
-USER node
+# 쿠버네티스가 root가 아닌지 확인하려면 이름 대신 번호여야 한다. node 사용자다.
+USER 1000
 EXPOSE 3000
 CMD ["node_modules/.bin/next", "start"]

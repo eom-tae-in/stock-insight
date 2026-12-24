@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: insight
+spec:
+  selector:
+    app.kubernetes.io/name: insight
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insight
+  labels:
+    app.kubernetes.io/component: service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: insight
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: insight
+    spec:
+      initContainers:
+        # 이 이미지에 든 DB 변경 파일을 Flyway에 넘긴다(ADR-0016).
+        - name: migrations
+          image: stock-insight/insight
+          command: [cp, -r, /migrations/., /work]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: &migrate
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - name: migrations
+              mountPath: /work
+        - name: migrate
+          image: flyway/flyway:13.15.0-alpine
+          args: [migrate]
+          env:
+            - name: FLYWAY_LOCATIONS
+              value: filesystem:/flyway/migrations
+            - name: FLYWAY_VALIDATE_MIGRATION_NAMING
+              value: 'true'
+            - name: FLYWAY_CLEAN_DISABLED
+              value: 'true'
+            - name: FLYWAY_URL
+              value: jdbc:postgresql://postgres:5432/insight
+            - name: FLYWAY_USER
+              value: insight
+            - name: FLYWAY_PASSWORD
+              valueFrom: { secretKeyRef: { name: insight, key: DB_PASSWORD } }
+            - name: FLYWAY_CONNECT_RETRIES
+              value: '30'
+            - name: JAVA_ARGS
+              value: -Xmx128m
+          securityContext:
+            <<: *locked
+            runAsUser: 10001
+          resources: *migrate
+          volumeMounts:
+            - name: migrations
+              mountPath: /flyway/migrations
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: insight
+          image: stock-insight/insight
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: insight, key: DB_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://insight:$(DB_PASSWORD)@postgres:5432/insight
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                { secretKeyRef: { name: insight, key: RABBITMQ_PASSWORD } }
+            - name: RABBITMQ_URL
+              value: amqp://stock-insight:$(RABBITMQ_PASSWORD)@rabbitmq:5672
+            - name: OIDC_ISSUER
+              valueFrom: { configMapKeyRef: { name: site, key: AUTH_ORIGIN } }
+            - name: OIDC_JWKS_URI
+              value: http://auth:8080/oauth2/jwks
+            - name: OIDC_TOKEN_URI
+              value: http://auth:8080/oauth2/token
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                { secretKeyRef: { name: insight, key: OIDC_CLIENT_SECRET } }
+            - name: MARKET_DATA_URL
+              value: http://market-data:8080
+            - name: TREND_DATA_URL
+              value: http://trend-data:8080
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: insight, key: ANTHROPIC_API_KEY, optional: true },
+                }
+          ports:
+            - containerPort: 8080
+          livenessProbe:
+            httpGet: { path: /livez, port: 8080 }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /readyz, port: 8080 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: migrations
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
