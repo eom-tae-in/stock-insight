@@ -1,5 +1,7 @@
 'use client'
 import {
+  keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQueries,
   useQuery,
@@ -12,6 +14,9 @@ import type {
   Collection,
   CollectionState,
   DailyQuota,
+  Discovery,
+  DiscoveryResults,
+  DiscoveryTarget,
   Evidence,
   InterestConditions,
   InterestKey,
@@ -339,6 +344,74 @@ export function useCollect(purpose: 'SAVE' | 'COMPARE') {
         client.invalidateQueries({ queryKey: ['series', key] }),
         client.invalidateQueries({ queryKey: ['usage'] }),
       ]),
+  })
+}
+
+/**
+ * 한 대상의 찾기. 진행 중이거나 30일 안에 끝난 것이 없으면 null이다.
+ * 목록에는 실패한 것이 나오지 않으므로, 여기서 본 찾기는 끝날 때까지 번호로 다시 본다.
+ */
+export function useDiscovery(base: string, target: DiscoveryTarget) {
+  const client = useQueryClient()
+  const queryKey = ['discovery', base, target]
+  return useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const known = client.getQueryData<Discovery | null>(queryKey)
+      if (known && known.state !== 'SUCCEEDED' && known.state !== 'FAILED')
+        return api<Discovery>(`/discoveries/${known.discovery_id}`, { signal })
+      const { items } = await api<{ items: Discovery[] }>(
+        `/discoveries${queryString({ base_series_key: base, target })}`,
+        { signal }
+      )
+      return items[0] ?? null
+    },
+    staleTime: MINUTE,
+    refetchInterval: ({ state }) =>
+      state.data?.state === 'RUNNING'
+        ? 2_000
+        : state.data?.state === 'WAITING_QUOTA'
+          ? MINUTE
+          : false,
+  })
+}
+
+export function useStartDiscovery(base: string, target: DiscoveryTarget) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { discovery_id } = await api<{ discovery_id: string }>(
+        '/discovery-requests',
+        { method: 'POST', body: { base_series_key: base, target } }
+      )
+      return api<Discovery>(`/discoveries/${discovery_id}`)
+    },
+    onSuccess: discovery =>
+      client.setQueryData(['discovery', base, target], discovery),
+    onSettled: () => client.invalidateQueries({ queryKey: ['usage'] }),
+  })
+}
+
+export type DiscoveryFilters = {
+  readonly markets?: readonly string[]
+  readonly product_types?: readonly string[]
+  readonly min_average_trading_value?: number
+  readonly min_market_cap?: number
+  readonly include_leveraged?: boolean
+}
+
+export function useDiscoveryResults(id: string, filters: DiscoveryFilters) {
+  return useInfiniteQuery({
+    queryKey: ['discovery-results', id, filters],
+    queryFn: ({ pageParam, signal }) =>
+      api<DiscoveryResults>(
+        `/discoveries/${id}/results${queryString({ ...filters, cursor: pageParam })}`,
+        { signal }
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: page => page.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
+    staleTime: SERIES_STALE,
   })
 }
 

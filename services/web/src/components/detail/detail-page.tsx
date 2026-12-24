@@ -1,11 +1,13 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ChartLine as ChartIcon,
   ChevronDown,
   Ellipsis,
+  Search,
   Hash,
   LoaderCircle,
   Plus,
@@ -63,7 +65,7 @@ import {
   useStockSearch,
   type AnySeries,
 } from '@/lib/api/queries'
-import { MAX_ADDED } from '@/lib/detail-view'
+import { discoverHref, MAX_ADDED } from '@/lib/detail-view'
 import {
   describeConditions,
   marketName,
@@ -242,6 +244,12 @@ function Detail({
           labels={{ base: name, pair: pairName }}
         />
       )}
+      <Button asChild className="max-md:h-11 max-md:flex-1">
+        <Link href={discoverHref(collection, base)}>
+          <Search aria-hidden />
+          관계 높은 {home.other} 찾기
+        </Link>
+      </Button>
     </>
   )
 
@@ -428,7 +436,7 @@ function Detail({
         )}
       </section>
 
-      <div className="order-last flex gap-2 md:hidden">{actions}</div>
+      <div className="order-last flex flex-wrap gap-2 md:hidden">{actions}</div>
 
       {card && dialog === 'delete' && (
         <DeleteDialog
@@ -596,6 +604,7 @@ function SaveButton({
   return (
     <>
       <Button
+        variant="secondary"
         disabled={create.isPending}
         className="max-md:h-11 max-md:flex-1"
         onClick={() =>
