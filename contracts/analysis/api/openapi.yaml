@@ -523,7 +523,20 @@ components:
           type: string
         market:
           type: string
-          enum: [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX]
+          enum:
+            [
+              KOSPI,
+              KOSDAQ,
+              NYSE,
+              NASDAQ,
+              AMEX,
+              NYSE_ARCA,
+              CBOE,
+              IEX,
+              TXSE,
+              OTHER,
+            ]
+          description: '`market-data`의 `Stock.market`과 같다'
     CardPage:
       type: object
       required: [items, next_cursor]

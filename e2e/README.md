@@ -10,6 +10,8 @@
 | [기간 입력](../contracts/flows/4-period.yaml)    | 5-A         | 없음                                     |
 | [관계 찾기](../contracts/flows/5-discovery.yaml) | 5-A         | 없음                                     |
 
+화면이 생기기 전에 확인하는 것도 있다. [`collections.spec.ts`](./tests/collections.spec.ts)는 카드를 저장하고 지운 것이 RabbitMQ가 멈추거나 이벤트가 겹쳐도 수집 서비스에 맞게 가는지 본다. RabbitMQ와 `trend-data`를 껐다 켜고 DB를 직접 읽는다.
+
 ## 실행
 
 저장소 맨 위에서 전체를 띄우고 이 폴더에서 검사한다. 토큰이 끝난 뒤에도 로그인이 이어지는지 보려고 access 토큰을 40초로 줄여 띄운다.

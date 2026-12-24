@@ -8,7 +8,7 @@ infra/local/check.sh                                           # 서비스 상�
 docker compose -f infra/local/compose.yaml down                # 끄기. -v를 붙이면 데이터도 지운다
 ```
 
-**지금 되는 것:** <http://localhost:3000>에서 가입하고 로그인할 수 있다. Google, 카카오, 네이버는 개발용 가짜 화면이다. `market-data`는 종목 검색과 가격 조회가 되지만, 공급원을 켜기 전에는 데이터가 없다. `trend-data`의 관심도 조회도 마찬가지다. `analysis`와 `insight`는 기능이 없는 뼈대라, 로그인한 뒤의 분석 요청과 옛 화면의 저장은 동작하지 않는다.
+**지금 되는 것:** <http://localhost:3000>에서 가입하고 로그인할 수 있다. Google, 카카오, 네이버는 개발용 가짜 화면이다. `market-data`는 종목 검색과 가격 조회가 되지만, 공급원을 켜기 전에는 데이터가 없다. `trend-data`의 관심도 조회도 마찬가지다. `analysis`의 보관함은 API로만 쓸 수 있고 화면은 5-A에서 만든다. `insight`는 기능이 없는 뼈대다. 로그인한 뒤에 보이는 옛 화면의 분석 요청과 저장은 동작하지 않는다.
 
 실제 소셜 로그인을 확인하려면 `.env`에 앱 키를 적고 `compose.real-social.yaml`을 함께 쓴다. 등록할 주소는 [로그인 길라잡이](../../docs/LOGIN_GUIDE.md) 8절에 있다.
 
