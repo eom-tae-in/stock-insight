@@ -31,7 +31,7 @@ spring:
             - id: analysis
               uri: ${ANALYSIS_URL}
               predicates:
-                - Path=/api/v1/cards/**,/api/v1/usage,/api/v1/collection-requests,/api/v1/discovery-requests,/api/v1/series-views
+                - Path=/api/v1/cards/**,/api/v1/usage,/api/v1/collection-requests,/api/v1/discovery-requests,/api/v1/series-views,/api/v1/popular,/api/v1/evidence-default
             - id: market-data
               uri: ${MARKET_DATA_URL}
               predicates:

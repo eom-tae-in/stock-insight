@@ -11,6 +11,7 @@ test('검색해서 고르고, 짝을 지어 저장하고, 지운다', async ({ p
   const keyword = `반도체 ${id}`
   const stock = `예시 ${id}-0`
   await signUp(page)
+  await page.goto('/stocks')
   await expect(page.getByText('아직 저장한 종목이 없어요')).toBeVisible()
 
   addMarket(id)

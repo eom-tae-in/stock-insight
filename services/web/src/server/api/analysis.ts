@@ -152,6 +152,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/popular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 요즘 많이 저장한 키워드와 종목
+         * @description **5명 이상이 저장한 것만** 준다. 누가, 몇 명이 저장했는지는 주지 않는다. 없으면 빈 목록이다.
+         *
+         *     - 키워드는 시계열 키만 준다. 사용자가 적은 표기는 다른 사람에게 보여 주지 않는다. 이름은 `trend-data`의 `InterestSeries.keyword`를 쓴다.
+         *     - 관심이 늘어난 키워드는 `web`이 `keywords`의 주 단위 시계열을 받아 전년 대비로 고른다.
+         */
+        get: operations["listPopular"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evidence-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 근거 보기를 처음 열 때의 조건 */
+        get: operations["getEvidenceDefault"];
+        /**
+         * 근거 보기의 "이 설정을 기본으로" 켜기
+         * @description 카드의 판정과 문장에는 영향이 없다. 다시 보내면 바뀐다.
+         */
+        put: operations["setEvidenceDefault"];
+        post?: never;
+        /** 근거 보기의 "이 설정을 기본으로" 끄기 */
+        delete: operations["clearEvidenceDefault"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/internal/subscription-counts": {
         parameters: {
             query?: never;
@@ -230,7 +275,7 @@ export interface components {
             /** @enum {string} */
             provider: "NAVER" | "GOOGLE";
         };
-        /** @description 상대가 아직 없는 내 키워드 카드에는 이 항목이 없다 */
+        /** @description 종목. 상대가 아직 없는 내 키워드 카드와 키워드에는 이 항목이 없다 */
         CardStock: {
             series_key: components["schemas"]["SeriesKey"];
             name: string;
@@ -244,6 +289,28 @@ export interface components {
         CardPage: {
             items: components["schemas"]["Card"][];
             next_cursor: components["schemas"]["NextCursor"];
+        };
+        Popular: {
+            /** @description 최근 7일에 저장한 사람이 많은 순서. 키워드와 종목이 섞여 있다 */
+            saved_this_week: components["schemas"]["PopularItem"][];
+            /** @description 저장한 사람이 많은 순서의 관심도 키. 저장한 때는 따지지 않는다 */
+            keywords: components["schemas"]["SeriesKey"][];
+        };
+        PopularItem: {
+            series_key: components["schemas"]["SeriesKey"];
+            stock?: components["schemas"]["CardStock"];
+        };
+        EvidenceDefault: {
+            /**
+             * @description 없으면 카드의 판정과 같은 기간이다. 네이버는 1년, Google은 2년
+             * @enum {integer}
+             */
+            analysis_months?: 6 | 12 | 24 | 60;
+            /**
+             * @description `insight`의 `Evidence.return_basis`와 같다
+             * @enum {string}
+             */
+            return_basis: "EXCESS" | "ABSOLUTE";
         };
         DailyQuota: {
             limit: number;
@@ -570,6 +637,97 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    listPopular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 많이 저장한 것 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Popular"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getEvidenceDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정한 적이 없으면 `evidence_default`가 없다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        evidence_default?: components["schemas"]["EvidenceDefault"];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    setEvidenceDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceDefault"];
+            };
+        };
+        responses: {
+            /** @description 저장함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    clearEvidenceDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 지웠거나 원래 없음 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
         };

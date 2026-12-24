@@ -1,12 +1,18 @@
 'use client'
 import { useId, useState, type ReactNode } from 'react'
+import { Switch } from 'radix-ui'
+import { toast } from 'sonner'
 import { ChevronDown } from 'lucide-react'
 import { RelationSentence } from '@/components/card/relation-sentence'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/client'
-import { useEvidence } from '@/lib/api/queries'
+import {
+  useEvidence,
+  useEvidenceDefault,
+  useSetEvidenceDefault,
+} from '@/lib/api/queries'
 import {
   describeCriteria,
   describeLag,
@@ -16,7 +22,7 @@ import {
 import { formatPercent, longDate } from '@/lib/format'
 import { addDays, monthsBefore, today } from '@/lib/period'
 import { seriesKind } from '@/lib/series'
-import type { Evidence, Pair, Relation } from '@/lib/types'
+import type { Evidence, EvidenceDefault, Pair, Relation } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 /** 관계 문장과 근거 보기. 근거의 조건을 바꿔도 위의 문장은 바뀌지 않는다. */
@@ -52,7 +58,7 @@ export function RelationPanel({
         </Button>
       </div>
       <div id={id} hidden={!open}>
-        {open && <EvidenceView pair={pair} initialTo={relation.period.to} />}
+        {open && <EvidenceLoader pair={pair} initialTo={relation.period.to} />}
       </div>
     </section>
   )
@@ -66,17 +72,38 @@ const SPANS = [
 ] as const
 type Span = (typeof SPANS)[number]['value']
 
+/** 6개월로 정했어도 Google은 1년부터 계산할 수 있어 원래 기본값으로 연다. */
+function initialSpan(
+  saved: EvidenceDefault | null,
+  weekly: boolean
+): Span | null {
+  const months = saved?.analysis_months
+  if (!months || (weekly && months === 6)) return null
+  return `${months}`
+}
+
+type EvidenceProps = { readonly pair: Pair; readonly initialTo: string }
+
+/** 정해 둔 조건을 받은 뒤에 연다. 받지 못했으면 원래 기본값으로 연다. */
+function EvidenceLoader(props: EvidenceProps) {
+  const saved = useEvidenceDefault()
+  if (saved.isPending) return <Skeleton className="mt-4 h-56" />
+  return <EvidenceView {...props} initial={saved.data ?? null} />
+}
+
 function EvidenceView({
   pair,
   initialTo,
-}: {
-  readonly pair: Pair
-  readonly initialTo: string
-}) {
+  initial,
+}: EvidenceProps & { readonly initial: EvidenceDefault | null }) {
   // 고르지 않으면 카드 판정과 같은 기본 기간이다. 네이버는 1년, Google은 2년(ADR-0011).
   const weekly = seriesKind(pair.interest_series_key) === 'google'
-  const [span, setSpan] = useState<Span | null>(null)
-  const [basis, setBasis] = useState<Evidence['return_basis']>('EXCESS')
+  const [span, setSpan] = useState<Span | null>(() =>
+    initialSpan(initial, weekly)
+  )
+  const [basis, setBasis] = useState<Evidence['return_basis']>(
+    initial?.return_basis ?? 'EXCESS'
+  )
   const oldest = monthsBefore(today(), 60)
   // 여섯 달은 181일일 때도 있어 최소 기간인 183일에 맞춘다.
   const start =
@@ -148,6 +175,7 @@ function EvidenceView({
               className="w-full [&>*]:flex-1"
             />
           </Choice>
+          <DefaultSwitch span={span} basis={basis} disabled={tooShort} />
           <p className="text-text-tertiary text-xs leading-4">
             여기서 바꿔도 카드의 문장은 그대로예요
           </p>
@@ -156,6 +184,52 @@ function EvidenceView({
       <p className="text-text-tertiary mt-5 text-xs">
         지난 기간의 기록이에요. 앞으로의 주가를 예측하지 않아요.
       </p>
+    </div>
+  )
+}
+
+/** 지금 조건이 정해 둔 것과 같으면 켜져 있다. 조건을 바꾸면 꺼진 것으로 보인다. */
+function DefaultSwitch({
+  span,
+  basis,
+  disabled,
+}: {
+  readonly span: Span | null
+  readonly basis: Evidence['return_basis']
+  readonly disabled: boolean
+}) {
+  const id = useId()
+  const saved = useEvidenceDefault()
+  const change = useSetEvidenceDefault()
+  const months = span
+    ? (Number(span) as EvidenceDefault['analysis_months'])
+    : undefined
+  const checked =
+    saved.data?.return_basis === basis && saved.data.analysis_months === months
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-3">
+      <label htmlFor={id} className="text-[13px] font-medium">
+        이 설정을 기본으로
+      </label>
+      <Switch.Root
+        id={id}
+        checked={checked}
+        disabled={disabled || saved.isError || change.isPending}
+        onCheckedChange={next =>
+          change.mutate(
+            next
+              ? {
+                  return_basis: basis,
+                  ...(months && { analysis_months: months }),
+                }
+              : null,
+            { onError: () => toast.error('설정을 저장하지 못했어요') }
+          )
+        }
+        className="bg-border-strong data-[state=checked]:bg-primary focus-visible:ring-ring relative h-6 w-10 shrink-0 rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-40"
+      >
+        <Switch.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white transition-transform data-[state=checked]:translate-x-[18px] motion-reduce:transition-none" />
+      </Switch.Root>
     </div>
   )
 }

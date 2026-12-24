@@ -59,7 +59,7 @@ export default async function LoginPage({
   const failure = error ? (ERRORS[error] ?? ERRORS.auth_error) : undefined
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-5 py-10">
-      <Brand href="/login" />
+      <Brand />
       <section className="bg-card flex w-full max-w-[400px] flex-col gap-5 rounded-xl border p-8 max-sm:p-6">
         <div className="flex flex-col gap-1 text-center">
           <h1 className="text-2xl leading-8 font-semibold">로그인</h1>

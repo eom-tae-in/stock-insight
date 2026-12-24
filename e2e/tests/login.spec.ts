@@ -14,7 +14,9 @@ const PROVIDERS = [
 const LOGIN_AGAIN = '/login?next=%2Fstocks'
 
 async function goToProvider(page: Page, button: string) {
+  // 로그인하지 않으면 첫 화면에 소개가 나온다.
   await page.goto('/')
+  await page.getByRole('link', { name: '시작하기' }).click()
   await expect(page).toHaveURL('/login')
   await page.getByRole('link', { name: button }).click()
   await expect(page.getByRole('heading', { name: /^가짜/ })).toBeVisible()
@@ -30,7 +32,7 @@ for (const { id, button } of PROVIDERS)
     await goToProvider(page, button)
     await approve(page, person, email)
     await agree(page)
-    await expect(page).toHaveURL('/stocks')
+    await expect(page).toHaveURL('/')
     await expect(page.getByText(email)).toBeVisible()
 
     // 브라우저가 가진 것은 읽을 수 없는 쿠키뿐이고, 토큰은 없다.
@@ -43,7 +45,8 @@ for (const { id, button } of PROVIDERS)
 
     await page.getByRole('button', { name: '계정 메뉴' }).click()
     await page.getByRole('menuitem', { name: '로그아웃' }).click()
-    await expect(page).toHaveURL('/login')
+    await expect(page.getByRole('link', { name: '시작하기' })).toBeVisible()
+    await expect(page).toHaveURL('/')
     await page.goto('/stocks')
     await expect(page).toHaveURL(LOGIN_AGAIN)
 
@@ -55,7 +58,7 @@ for (const { id, button } of PROVIDERS)
 
     await goToProvider(page, button)
     await approve(page, person, email)
-    await expect(page).toHaveURL('/stocks')
+    await expect(page).toHaveURL('/')
   })
 
 test('access 토큰이 끝나도 로그인이 이어진다', async ({ page }) => {
@@ -69,7 +72,7 @@ test('access 토큰이 끝나도 로그인이 이어진다', async ({ page }) =>
   for (let count = 0; count < 2; count++) {
     await page.waitForTimeout(25_000)
     await page.reload()
-    await expect(page).toHaveURL('/stocks')
+    await expect(page).toHaveURL('/')
     await expect(page.getByText('카카오 계정')).toBeVisible()
   }
 })

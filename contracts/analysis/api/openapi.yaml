@@ -16,6 +16,10 @@ tags:
     description: 내 키워드, 내 종목
   - name: requests
     description: 횟수를 세는 요청
+  - name: popular
+    description: 여러 사용자의 저장을 모은 것
+  - name: settings
+    description: 사용자의 화면 설정
   - name: internal
     description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
 paths:
@@ -323,6 +327,77 @@ paths:
           $ref: '#/components/responses/Problem'
         '429':
           $ref: '#/components/responses/Problem'
+  /api/v1/popular:
+    get:
+      operationId: listPopular
+      tags: [popular]
+      summary: 요즘 많이 저장한 키워드와 종목
+      description: |
+        **5명 이상이 저장한 것만** 준다. 누가, 몇 명이 저장했는지는 주지 않는다. 없으면 빈 목록이다.
+
+        - 키워드는 시계열 키만 준다. 사용자가 적은 표기는 다른 사람에게 보여 주지 않는다. 이름은 `trend-data`의 `InterestSeries.keyword`를 쓴다.
+        - 관심이 늘어난 키워드는 `web`이 `keywords`의 주 단위 시계열을 받아 전년 대비로 고른다.
+      responses:
+        '200':
+          description: 많이 저장한 것
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Popular'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/evidence-default:
+    get:
+      operationId: getEvidenceDefault
+      tags: [settings]
+      summary: 근거 보기를 처음 열 때의 조건
+      responses:
+        '200':
+          description: 정한 적이 없으면 `evidence_default`가 없다
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  evidence_default:
+                    $ref: '#/components/schemas/EvidenceDefault'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: setEvidenceDefault
+      tags: [settings]
+      summary: 근거 보기의 "이 설정을 기본으로" 켜기
+      description: 카드의 판정과 문장에는 영향이 없다. 다시 보내면 바뀐다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceDefault'
+      responses:
+        '204':
+          description: 저장함
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: clearEvidenceDefault
+      tags: [settings]
+      summary: 근거 보기의 "이 설정을 기본으로" 끄기
+      responses:
+        '204':
+          description: 지웠거나 원래 없음
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
   /api/v1/internal/subscription-counts:
     get:
       operationId: listSubscriptionCounts
@@ -512,7 +587,7 @@ components:
           enum: [NAVER, GOOGLE]
     CardStock:
       type: object
-      description: 상대가 아직 없는 내 키워드 카드에는 이 항목이 없다
+      description: 종목. 상대가 아직 없는 내 키워드 카드와 키워드에는 이 항목이 없다
       required: [series_key, name, ticker, market]
       properties:
         series_key:
@@ -547,6 +622,42 @@ components:
             $ref: '#/components/schemas/Card'
         next_cursor:
           $ref: '#/components/schemas/NextCursor'
+    Popular:
+      type: object
+      required: [saved_this_week, keywords]
+      properties:
+        saved_this_week:
+          type: array
+          maxItems: 5
+          description: 최근 7일에 저장한 사람이 많은 순서. 키워드와 종목이 섞여 있다
+          items:
+            $ref: '#/components/schemas/PopularItem'
+        keywords:
+          type: array
+          maxItems: 20
+          description: 저장한 사람이 많은 순서의 관심도 키. 저장한 때는 따지지 않는다
+          items:
+            $ref: '#/components/schemas/SeriesKey'
+    PopularItem:
+      type: object
+      required: [series_key]
+      properties:
+        series_key:
+          $ref: '#/components/schemas/SeriesKey'
+        stock:
+          $ref: '#/components/schemas/CardStock'
+    EvidenceDefault:
+      type: object
+      required: [return_basis]
+      properties:
+        analysis_months:
+          type: integer
+          enum: [6, 12, 24, 60]
+          description: 없으면 카드의 판정과 같은 기간이다. 네이버는 1년, Google은 2년
+        return_basis:
+          type: string
+          enum: [EXCESS, ABSOLUTE]
+          description: '`insight`의 `Evidence.return_basis`와 같다'
     DailyQuota:
       type: object
       required: [limit, remaining, resets_at]

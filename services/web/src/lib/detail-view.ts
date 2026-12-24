@@ -1,6 +1,6 @@
 import type { ChartLayout, DateRange } from '@/components/chart/model'
 import { dateError, PERIODS, rangeError, type Period } from './period'
-import type { Collection, Interval } from './types'
+import type { Card, Collection, Interval } from './types'
 
 /** 기준 하나에 붙일 수 있는 개수 */
 export const MAX_ADDED = 3
@@ -83,4 +83,10 @@ export function detailHref(
 ): string {
   const params = new URLSearchParams({ key: base, ...(pair && { pair }) })
   return `${PATHS[collection]}?${params}`
+}
+
+export function cardHref({ collection, stock, keyword }: Card): string {
+  const [base, pair] =
+    collection === 'STOCKS' ? [stock, keyword] : [keyword, stock]
+  return detailHref(collection, base?.series_key ?? '', pair?.series_key)
 }

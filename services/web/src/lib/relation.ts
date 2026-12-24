@@ -6,8 +6,14 @@ export type RelationView = {
   readonly label: '뚜렷함' | '보통' | null
 }
 
+/** 문장을 만드는 데 필요한 것 */
+export type RelationSummary = Pick<
+  Relation,
+  'verdict' | 'direction' | 'lag_weeks'
+>
+
 /** 화면 명세 2장의 문장 표. 지난 기간의 기록이라 늘 과거형이다. */
-export function describeRelation(relation: Relation): RelationView {
+export function describeRelation(relation: RelationSummary): RelationView {
   if (relation.verdict === 'INSUFFICIENT_DATA')
     return {
       text: '아직 판단할 데이터가 부족해요',
