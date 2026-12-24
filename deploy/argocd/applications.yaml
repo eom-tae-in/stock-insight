@@ -1,0 +1,53 @@
+# 서비스 7개와 PostgreSQL, RabbitMQ, Redis
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: stock-insight
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/eom-tae-in/stock-insight.git
+    targetRevision: prod
+    path: deploy/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: stock-insight
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]
+---
+# Argo CD 자신. 버전을 올릴 때도 PR로 한다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/eom-tae-in/stock-insight.git
+    targetRevision: prod
+    path: deploy/argocd
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]
+---
+# 잠근 비밀값을 클러스터 안에서만 푸는 프로그램
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sealed-secrets
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/eom-tae-in/stock-insight.git
+    targetRevision: prod
+    path: deploy/sealed-secrets
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]

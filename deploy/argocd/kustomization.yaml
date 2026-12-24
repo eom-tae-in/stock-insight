@@ -1,0 +1,37 @@
+# Argo CD. prod 브랜치의 deploy/를 읽어 클러스터를 맞춘다(ADR-0018). 처음 한 번만 손으로 설치한다(deploy/README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+  - applications.yaml
+patches:
+  # 쓰지 않는 것은 띄우지 않는다. dex는 외부 계정 로그인, applicationset은 앱을 여러 개 찍어 낼 때 쓴다.
+  - target:
+      kind: Deployment
+      name: argocd-dex-server|argocd-applicationset-controller
+    patch: |
+      - op: add
+        path: /spec/replicas
+        value: 0
+  - target:
+      kind: Deployment
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { memory: 64Mi }, limits: { memory: 256Mi } }
+  - target:
+      kind: Deployment
+      name: argocd-repo-server|argocd-redis|argocd-dex-server
+    patch: |
+      - op: add
+        path: /spec/template/spec/initContainers/0/resources
+        value: { requests: { memory: 32Mi }, limits: { memory: 128Mi } }
+  - target:
+      kind: StatefulSet
+      name: argocd-application-controller
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { memory: 256Mi }, limits: { memory: 512Mi } }

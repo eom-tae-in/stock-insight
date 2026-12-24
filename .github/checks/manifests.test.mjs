@@ -11,7 +11,7 @@ const container = {
 }
 const auth = (change = {}, pod = {}) => ({
   kind: 'Deployment',
-  metadata: { name: 'auth' },
+  metadata: { name: 'auth', namespace: 'stock-insight' },
   spec: {
     template: { spec: { containers: [{ ...container, ...change }], ...pod } },
   },
@@ -46,7 +46,11 @@ for (const [name, resource] of Object.entries(blocked))
     assert.notEqual(findProblems([resource]).length, 0))
 
 test('막는다: 운영 설정의 잠그지 않은 비밀값', () => {
-  const plain = { kind: 'Secret', metadata: { name: 'auth' } }
+  const plain = {
+    kind: 'Secret',
+    metadata: { name: 'auth' },
+    stringData: { A: '1' },
+  }
   assert.equal(findProblems([plain], { production: true }).length, 1)
   assert.equal(findProblems([plain]).length, 0)
 })
