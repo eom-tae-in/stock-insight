@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { useAccount } from '@/lib/api/queries'
 import { PROVIDER_NAMES } from '@/lib/account'
+import { InstallSetting } from './install-setting'
 import { Setting } from './setting'
 import { WeeklyMailSetting } from './weekly-mail-setting'
 import { WithdrawDialog } from './withdraw-dialog'
@@ -28,6 +29,7 @@ export function SettingsPage() {
       <h1 className="text-2xl leading-8 font-semibold">설정</h1>
       <WeeklyMailSetting />
       <ThemeSetting />
+      <InstallSetting />
       <AccountSetting />
       <Setting title="탈퇴" description="카드와 설정을 모두 지워요">
         <Button variant="danger" onClick={() => setWithdrawing(true)}>

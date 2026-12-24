@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   compress: true,
+  // 제목과 manifest를 늘 head에 넣는다. 나중에 body로 보내면 Chrome이 설치할 수 있는 앱으로 보지 않는다.
+  htmlLimitedBots: /.*/,
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },

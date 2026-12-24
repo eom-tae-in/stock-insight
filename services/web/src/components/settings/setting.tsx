@@ -8,7 +8,7 @@ export function Setting({
 }: {
   readonly title: string
   readonly description?: ReactNode
-  readonly children: ReactNode
+  readonly children?: ReactNode
 }) {
   return (
     <section className="bg-card flex items-center justify-between gap-3 rounded-lg border p-5 max-md:p-4">
