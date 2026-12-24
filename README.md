@@ -58,9 +58,9 @@ StockInsight는 **조회 → 비교 → 저장 → 같은 조건으로 다시 �
 
 관계 문장은 지난 기간의 요약이며 예측이나 투자 조언이 아닙니다. 전체 요구사항은 [PRD](./docs/PRD.md), 화면 규칙은 [화면 명세](./docs/UI_SPEC.md)에 있습니다.
 
-<img src="./docs/assets/readme/renewal-home-desktop.png" alt="Figma 홈 초안. 주간 브리핑, 관심 종목, 관심도 시그널을 배치한 데스크톱 화면" width="76%"> <img src="./docs/assets/readme/renewal-home-mobile.png" alt="Figma 모바일 홈 초안. 이번 주 변화를 세로로 확인하는 화면" width="22%">
+<img src="./docs/assets/readme/home-desktop.png" alt="새 홈 디자인. 이번 주에 달라진 카드 세 장과 요즘 많이 보는 키워드와 종목" width="80%"> <img src="./docs/assets/readme/detail-mobile.png" alt="새 모바일 상세 디자인. 관계 문장과 주가·관심도를 겹친 차트" width="16%">
 
-_화면 결정 전에 그린 Figma 초안입니다. 수치는 예시이고 새 화면 명세에 맞춰 고칠 예정입니다._
+_Figma 디자인이며 아직 만들지 않은 화면입니다. 수치는 예시입니다._
 
 ## 구조는 왜, 어떻게 바꾸나요?
 

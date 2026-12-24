@@ -16,14 +16,14 @@ GitHub에서 읽기 쉽도록 정적 SVG를 사용하고, 외부 폰트·스크�
 
 ## Figma 화면
 
-2026-10-26에 아래 파일에서 읽기 전용으로 내보냈다. 디자인 원본은 수정하지 않았다.
+2026-12-24에 아래 파일에서 내보냈다.
 
 파일: [StockInsight](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o)
 
-| 이미지                                                 | 원본 노드                                                                      | 의미                        |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------- |
-| [renewal-home-desktop.png](./renewal-home-desktop.png) | [8:2](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=8-2)         | 홈 주간 루틴 · Desktop Dark |
-| [renewal-home-mobile.png](./renewal-home-mobile.png)   | [16:2795](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=16-2795) | 짧은 확인 · Mobile          |
+| 이미지                                   | 원본 노드                                                                        | 의미                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------- | -------------------- |
+| [home-desktop.png](./home-desktop.png)   | [114:474](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=114-474)   | 홈, 이번 주 변화     |
+| [detail-mobile.png](./detail-mobile.png) | [116:8776](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=116-8776) | 종목 상세, 겹쳐 보기 |
 
-이미지의 수치·날짜·프로필은 Figma의 예시 데이터다. 실제 계정·서비스 데이터나 배포 화면을 캡처한 것이 아니다.
-화면 결정(2026-10-14) 전에 그린 초안이다. 새 화면의 기준은 [화면 명세](../../UI_SPEC.md)다.
+이미지의 수치·날짜·프로필은 예시 데이터다. 실제 계정·서비스 데이터나 배포 화면을 캡처한 것이 아니다.
+새 화면의 기준은 [화면 명세](../../UI_SPEC.md)다.

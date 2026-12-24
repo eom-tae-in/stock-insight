@@ -1,6 +1,6 @@
 # StockInsight 디자인 시스템
 
-> 토큰과 글꼴은 새 화면에서도 쓴다. 화면 구성과 차트 규칙이 이 문서와 다르면 [화면 명세](./docs/UI_SPEC.md)를 따른다.
+> 토큰과 글꼴은 새 화면에서도 쓴다. 화면 구성과 차트 규칙이 이 문서와 다르면 [화면 명세](./docs/UI_SPEC.md)를 따른다. 새 화면의 Figma 링크도 화면 명세 10장에 있고, 이 문서에 적힌 화면 노드는 Figma의 "이전 화면"이다.
 
 ## 1. 구현 계약과 범위
 
@@ -51,6 +51,18 @@ Pretendard는 Figma의 대체 표시 글꼴보다 우선한다.
 | --chart-series-b     | #FB923C | #EA6A0A |
 | --chart-series-c     | #F472B6 | #DB2777 |
 | --chart-grid         | #1B2029 | #ECEEF2 |
+
+새 화면에서 더 쓰는 변수다. Figma에는 있고 코드에는 5-A에서 넣는다.
+
+| CSS 변수                   | Dark    | Light   | 쓰임              |
+| -------------------------- | ------- | ------- | ----------------- |
+| --chart-keyword-2          | #C94FE0 | #A93BC9 | 두 번째 키워드 선 |
+| --chart-keyword-3          | #F9A8D4 | #C2418F | 세 번째 키워드 선 |
+| --relation-opposite        | #2DD4BF | #0F766E | 반대 방향 관계    |
+| --relation-opposite-subtle | #11302D | #E3F5F2 | 반대 방향의 배경  |
+
+첫 번째 키워드는 --chart-interest를 쓴다. 종목이 여러 개면 색 대신 실선·점선·짧은 점선으로 나누므로
+--chart-series-a/b/c는 새 화면에서 쓰지 않는다.
 
 shadcn 매핑: background=canvas, foreground=text/primary, card/popover=surface,
 primary=brand/primary, primary-foreground=흰색, secondary/muted/accent=surface-raised,

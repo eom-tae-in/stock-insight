@@ -47,11 +47,11 @@
 
 ### 방향 표시
 
-| 방향      | 아이콘 · 색       |
-| --------- | ----------------- |
-| 같은 방향 | ↗ 보라(관심도 색) |
-| 반대 방향 | ↘ 청록(새 토큰)   |
-| 관계 없음 | − 회색            |
+| 방향      | 아이콘 · 색                   |
+| --------- | ----------------------------- |
+| 같은 방향 | ↗ 보라(관심도 색)             |
+| 반대 방향 | ↘ 청록(`--relation-opposite`) |
+| 관계 없음 | − 회색                        |
 
 - 빨강·파랑은 쓰지 않습니다. 우리 앱에서 상승·하락을 뜻하는 색이라 헷갈립니다.
 
@@ -116,7 +116,7 @@
 - **나눠 보기:** 기준은 위 칸, 붙인 것들은 아래 칸에 둡니다.
 - **종목이 2개 이상이면** 주가를 기간 첫날 = 100으로 맞춰 비교합니다.
 - **키워드:** 항상 선으로 그립니다.
-  - 색은 보라 #7A45F0 · 자주 #A93BC9 · 남보라 #5B4FDE입니다. dark에서는 #B38AFA · #D68BEF · #A29BF8입니다.
+  - 색은 보라 #7A45F0 · 자주 #A93BC9 · 분홍 #C2418F입니다. dark에서는 #B38AFA · #C94FE0 · #F9A8D4입니다. 처음 정한 남보라는 보라와 거의 같은 색으로 보여 2026-12-24에 바꿨습니다.
   - 2개 이상이면 "키워드마다 최고점이 100"이라는 안내를 붙입니다.
 - **종목이 여러 개면** 무채색 실선 · 점선 · 짧은 점선으로 구분합니다.
 - **범례:** 마우스를 올리면(모바일은 탭) 그 선만 진해지고 나머지는 흐려집니다.
@@ -197,12 +197,25 @@
 - 반응도 순위의 단기·추세·사이클 탭. 단기는 카드와 찾기의 판정으로, 추세와 사이클은 근거 보기의 참고 값으로 옮겼습니다
 - 후보를 고를 때 네이버 검색광고 API를 쓰는 것
 
-## 10. Figma 수정 대상
+## 10. Figma 화면
 
-- 04 내 키워드, 09 관심 종목(모바일 25, 24) → 보관함 카드 목록. 09는 "내 종목"
-- 02 종목 상세(모바일 08) → 쌍 상세 화면
-- 03 키워드×종목 비교, 모바일 23, 18 커스텀 차트 만들기 → 삭제
-- 21 직접 기간·비교 종목 메뉴 → 기간 입력, 보기 단위, 함께 보기 추가
-- 01 홈 → 쌍 기준 변화
-- 새로 만들 것: 찾기(설명·진행·결과·결과 없음), 근거 보기, 단독 카드, 공지, 설정, 관리자, 빈 화면과 오류 화면
-- Foundations: 반대 방향 청록, 키워드 3색, 종목 선 3종, 방향 아이콘, 툴팁, 미니맵
+2026-12-24에 이 명세대로 모두 다시 그렸습니다. 파일은 [StockInsight](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o)이고, 화면은 라이트로 그렸습니다. 다크는 자주 쓰는 화면만 "다크 모드" 섹션에 있습니다. 수치와 이름은 예시입니다.
+
+| 영역               | 담은 화면                                                                                 | PC                                                                            | 모바일                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 홈                 | 이번 주 변화, 큰 변화 없음, 첫 방문, 불러오는 중, 오류                                    | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=114-2943)  | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=114-2944)  |
+| 보관함             | 내 종목, 내 키워드, 빈 화면, 불러오는 중, 오류, 카드 지우기, 저장 한도                    | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=115-4927)  | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=115-8566)  |
+| 상세               | 겹쳐·나눠·나열해서 보기, 함께 보기, 근거 보기, 단독 카드, 분할과 빠진 날, 갱신 지연, 오류 | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=116-8465)  | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=116-16088) |
+| 상세의 메뉴와 기간 | 함께 볼 대상, 기간 입력과 오류, 내보내기, 카드 메뉴, 이미지 미리보기                      | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=117-10187) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=117-15777) |
+| 검색과 저장        | 검색, 결과 없음, 저장 전 화면, 수집 중, 검색량 부족, 하루 한도                            | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=118-12266) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=118-20097) |
+| 관계 찾기          | 설명, 진행, 결과, 결과 없음, 하루 횟수 끝, 멈춤                                           | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=118-13508) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=118-21232) |
+| 소개와 로그인      | 소개, 예시, 로그인, 실패, 정지된 계정, 가입 동의, 약관                                    | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-11263) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-23512) |
+| 공지와 설정        | 공지, 설정, 탈퇴 확인, 주간 요약 메일. 모바일에는 내 정보도 있음                          | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-12092) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-24311) |
+| 오류               | 없는 페이지, 서버 오류, 인터넷 끊김, 로그인 만료, 권한 없음, 요청이 너무 많음             | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-12297) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-24576) |
+| 관리자             | 수집 상태, 실패 목록, 사용자, 공지, 분할 기록                                             | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-14209) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=119-26266) |
+| 다크 모드          | 홈, 보관함, 상세, 관계 찾기, 검색, 소개. PC에는 관리자도 있음                             | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=120-12428) | [열기](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=120-24788) |
+
+- 색과 선, 표시 규칙은 [Foundations](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=2-2), 부품은 [Components](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=2-3), 사용자는 [페르소나](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o?node-id=23-17) 페이지에 있습니다.
+- 명세 이전에 그린 화면은 "이전 화면" 페이지 두 곳에 남겨 두었고 구현 기준이 아닙니다.
+- 약관과 개인정보처리방침은 자리만 있습니다. 본문과 시행일은 공개 전에 정합니다.
+- 네이버 출처 문구와 로고는 BI 가이드를 확인한 뒤 고칩니다. 지금은 "네이버 데이터랩"이라고만 적었습니다.
