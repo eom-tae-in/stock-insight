@@ -22,10 +22,10 @@ class MailTemplates {
             <body style="margin:0;background:#ffffff">
             <div style="max-width:480px;margin:0 auto;padding:24px 20px;color:#16181d;\
             font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
-            <p style="margin:0 0 20px;font-size:15px;font-weight:700;color:#6b3ee8">StockInsight</p>
+            <p style="margin:0 0 20px;font-size:15px;font-weight:700;color:#6b3fe8">StockInsight</p>
             <h1 style="margin:0 0 12px;font-size:20px;line-height:28px">%s</h1>
             %s
-            <a href="%s" style="display:block;margin:20px 0;padding:13px;border-radius:8px;background:#6b3ee8;\
+            <a href="%s" style="display:block;margin:20px 0;padding:13px;border-radius:8px;background:#6b3fe8;\
             color:#ffffff;font-size:14px;font-weight:600;text-align:center;text-decoration:none">%s</a>
             %s
             </div></body></html>

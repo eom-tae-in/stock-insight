@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from 'next'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './globals.css'
+import { AppShortcut } from '@/components/providers/app-shortcut'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
 export const metadata: Metadata = {
   title: { default: 'StockInsight', template: '%s | StockInsight' },
   description: '검색 관심도와 주가가 같이 움직였는지 비교해요',
+  // iPhone의 홈 화면에서 앱처럼 연다.
+  appleWebApp: { capable: true, title: 'StockInsight' },
 }
 
 export const viewport: Viewport = {
@@ -22,6 +25,7 @@ export default function RootLayout({
   return (
     <html lang="ko" suppressHydrationWarning>
       <body className="antialiased">
+        <AppShortcut />
         <ThemeProvider>
           {children}
           <Toaster position="bottom-center" />

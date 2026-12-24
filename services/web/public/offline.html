@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>연결이 끊겼어요 | StockInsight</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        display: grid;
+        min-height: 100dvh;
+        margin: 0;
+        place-items: center;
+        background: light-dark(#f3f4f6, #0b0d12);
+        color: light-dark(#16181d, #f2f3f5);
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+          'Malgun Gothic', sans-serif;
+        text-align: center;
+        text-wrap: balance;
+        word-break: keep-all;
+      }
+      main {
+        padding: 24px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 28px;
+      }
+      p {
+        margin: 4px 0 20px;
+        color: light-dark(#4f5563, #b4b9c5);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      button {
+        height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 8px;
+        background: #6b3fe8;
+        color: #fff;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>인터넷 연결이 끊겼어요</h1>
+      <p>연결되면 저절로 다시 열려요. 저장한 카드는 그대로 있어요.</p>
+      <button type="button" onclick="location.reload()">다시 열기</button>
+    </main>
+    <script>
+      // 연결됐다는 알림이 와도 바로 통하지 않을 때가 있어, 닿을 때까지 확인한 뒤 연다.
+      setInterval(async () => {
+        try {
+          await fetch('/offline.html', { method: 'HEAD', cache: 'no-store' })
+          location.reload()
+        } catch {}
+      }, 2000)
+    </script>
+  </body>
+</html>
