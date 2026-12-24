@@ -447,7 +447,7 @@ components:
         sample_weeks:
           type: number
           minimum: 0
-          description: 겹침을 보정한 표본(주)
+          description: 비교한 주의 수. 일 단위는 날마다 겹쳐 비교하므로 거래일 수를 5로 나눈다
         confidence:
           type: string
           enum: [HIGH, MODERATE, LOW]
@@ -472,7 +472,7 @@ components:
               type: integer
         lags:
           type: array
-          description: 시차별 상관. 데이터가 모자라면 빈 배열
+          description: 시차별 상관. 데이터가 모자라면 빈 배열이고, 계산할 수 없는 시차는 빠진다
           maxItems: 9
           items:
             type: object
@@ -486,8 +486,9 @@ components:
                 $ref: '#/components/schemas/Correlation'
         surge:
           type: object
-          description: 관심도가 급증한 뒤 1주 동안의 주가
-          required: [count, enough, average_return_percent, win_rate_percent]
+          description: 관심도가 급증한 뒤 1주 동안의 주가(참고). 고른 분석 기간과 관계없이 가진 데이터 전체로 계산한다
+          required:
+            [count, enough, average_return_percent, win_rate_percent, period]
           properties:
             count:
               type: integer
@@ -503,9 +504,11 @@ components:
               nullable: true
               minimum: 0
               maximum: 100
+            period:
+              $ref: '#/components/schemas/Period'
         trend:
           type: object
-          description: 추세 동행(참고)
+          description: 추세 동행(참고). 고른 분석 기간과 관계없이 가진 데이터 전체로 계산한다. 2년보다 짧으면 상관이 null
           required: [correlation, period]
           properties:
             correlation:
@@ -514,8 +517,8 @@ components:
               $ref: '#/components/schemas/Period'
         cycle:
           type: object
-          description: 사이클(참고). 전년 대비 방향이 같았던 주의 비율과 지금 국면
-          required: [match_percent, interest_phase, price_phase]
+          description: 사이클(참고). 전년 대비 방향이 같았던 주의 비율과 지금 국면. 비교할 주가 1년보다 적으면 비율이 null
+          required: [match_percent, interest_phase, price_phase, period]
           properties:
             match_percent:
               type: number
@@ -526,6 +529,8 @@ components:
               $ref: '#/components/schemas/Phase'
             price_phase:
               $ref: '#/components/schemas/Phase'
+            period:
+              $ref: '#/components/schemas/Period'
     Phase:
       type: string
       nullable: true

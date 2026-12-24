@@ -168,13 +168,20 @@ steps:
             enough: false,
             average_return_percent: 1.2,
             win_rate_percent: 50,
+            period: { from: '2022-12-26', to: '2026-12-20' },
           }
         trend:
           {
             correlation: 0.44,
             period: { from: '2021-12-22', to: '2026-12-21' },
           }
-        cycle: { match_percent: 63.1, interest_phase: UP, price_phase: UP }
+        cycle:
+          {
+            match_percent: 63.1,
+            interest_phase: UP,
+            price_phase: UP,
+            period: { from: '2023-03-20', to: '2026-12-20' },
+          }
 branches:
   - name: 근거 보기의 기간이 너무 짧다
     steps:
