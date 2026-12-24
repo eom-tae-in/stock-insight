@@ -72,6 +72,10 @@ const PATHS = {
   KEYWORDS: '/keywords/detail',
 } as const
 
+/** 관계 높은 키워드나 종목을 찾는 화면 */
+export const discoverHref = (collection: Collection, base: string) =>
+  `${collection === 'STOCKS' ? '/stocks' : '/keywords'}/discover?${new URLSearchParams({ key: base })}`
+
 export function detailHref(
   collection: Collection,
   base: string,

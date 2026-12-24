@@ -197,6 +197,9 @@
     @apply border-border outline-ring/50;
   }
   body {
+    /* 한글 낱말 가운데서 줄을 바꾸지 않는다. */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
     @apply bg-background text-foreground font-sans;
     font-variant-numeric: tabular-nums;
   }

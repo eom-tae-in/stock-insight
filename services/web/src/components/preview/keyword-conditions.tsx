@@ -1,14 +1,10 @@
 'use client'
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { FilterChoice, FilterTrigger } from '@/components/common/filter-choice'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { KeywordRequest } from '@/lib/api/queries'
 import { AGES, DEVICES, GENDERS, GEOS } from '@/lib/format'
@@ -27,7 +23,7 @@ export function KeywordConditions({
   if (request.provider === 'GOOGLE')
     return (
       <div className="flex flex-wrap gap-2">
-        <Choice
+        <FilterChoice
           label="지역"
           value={request.geo ?? 'WW'}
           names={GEOS}
@@ -37,13 +33,13 @@ export function KeywordConditions({
     )
   return (
     <div className="flex flex-wrap gap-2">
-      <Choice
+      <FilterChoice
         label="기기"
         value={request.device ?? 'all'}
         names={DEVICES}
         onChange={device => onChange({ ...request, device })}
       />
-      <Choice
+      <FilterChoice
         label="성별"
         value={request.gender ?? 'all'}
         names={GENDERS}
@@ -57,57 +53,6 @@ export function KeywordConditions({
         }
       />
     </div>
-  )
-}
-
-function Trigger({
-  label,
-  value,
-}: {
-  readonly label: string
-  readonly value: string
-}) {
-  return (
-    <DropdownMenuTrigger asChild>
-      <Button
-        variant="secondary"
-        className="bg-card h-8 rounded-full px-3 max-md:h-10"
-      >
-        <span className="text-text-secondary">{label}</span>
-        <span className="max-w-40 truncate">{value}</span>
-        <ChevronDown aria-hidden />
-      </Button>
-    </DropdownMenuTrigger>
-  )
-}
-
-function Choice<T extends string>({
-  label,
-  value,
-  names,
-  onChange,
-}: {
-  readonly label: string
-  readonly value: T
-  readonly names: Readonly<Record<T, string>>
-  readonly onChange: (value: T) => void
-}) {
-  return (
-    <DropdownMenu>
-      <Trigger label={label} value={names[value]} />
-      <DropdownMenuContent align="start">
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={next => next !== value && onChange(next as T)}
-        >
-          {(Object.entries(names) as [T, string][]).map(([id, name]) => (
-            <DropdownMenuRadioItem key={id} value={id}>
-              {name}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 
@@ -130,7 +75,7 @@ function AgeChoice({
         if (next.join() !== value.join()) onChange(next)
       }}
     >
-      <Trigger
+      <FilterTrigger
         label="연령"
         value={value.length ? value.map(age => AGES[age]).join(', ') : '전체'}
       />
