@@ -57,7 +57,7 @@ func toChange(kind string, content []byte) (change store.Change, err error) {
 		}
 		change.Keys = data.SeriesKeys
 	case splitDetected, interestUpdated:
-		change.Keys = []string{data.SeriesKey}
+		change.Keys, change.Interest = []string{data.SeriesKey}, kind == interestUpdated
 	default:
 		return change, fmt.Errorf("%w: 종류 %q", errInvalid, kind)
 	}

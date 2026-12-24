@@ -14,6 +14,8 @@ const (
 	keepReceived = 30 * 24 * time.Hour // ADR-0005
 	keepUnused   = 90                  // 일. 시계열을 지우는 때와 같다(ADR-0006)
 
+	keepDiscovery = 30 * 24 * time.Hour // 끝난 찾기와 Claude가 고른 후보(ADR-0014)
+
 	// lease 안에 끝나지 않은 계산은 다른 쪽이 다시 집는다.
 	lease = 5 * time.Minute
 	// settle은 이벤트가 온 뒤 기다리는 시간이다. 주가, 지수, 분할 이벤트가 잇따라 와도 한 번만 계산한다.
@@ -130,10 +132,11 @@ func (s *Store) SaveRelation(ctx context.Context, job *Job, r Relation) error {
 }
 
 // PostponeRelation은 계산하지 못한 쌍을 next에 다시 하게 한다. 전의 결과는 그대로 둔다.
+// 그사이 데이터가 바뀌었으면 이벤트가 정한 때를 미루지 않는다.
 func (s *Store) PostponeRelation(ctx context.Context, job *Job, next time.Time) error {
 	_, err := s.DB.Exec(ctx, `
 		UPDATE relations SET attempts = attempts + 1, next_attempt_at = $3
-		WHERE interest_series_key = $1 AND stock_series_key = $2`, job.Interest, job.Stock, next)
+		WHERE interest_series_key = $1 AND stock_series_key = $2 AND wanted = $4`, job.Interest, job.Stock, next, job.Wanted)
 	return err
 }
 
@@ -141,6 +144,8 @@ func (s *Store) PostponeRelation(ctx context.Context, job *Job, next time.Time) 
 type Change struct {
 	Keys []string
 	All  string // KR, US, INDEX
+	// Interest면 Keys가 관심도다. 끝난 찾기도 다시 계산한다.
+	Interest bool
 }
 
 // ReceiveChange는 바뀐 시계열이 들어간 쌍을 다시 계산하게 한다. 이미 받은 이벤트는 무시한다.
@@ -165,13 +170,18 @@ func (s *Store) ReceiveChange(ctx context.Context, eventID string, change Change
 			FROM (SELECT interest_series_key AS a, stock_series_key AS b FROM relations
 			      WHERE `+condition+` ORDER BY 1, 2 FOR UPDATE) p
 			WHERE r.interest_series_key = p.a AND r.stock_series_key = p.b`, now, value, settle)
-		return err
+		if err != nil || !change.Interest {
+			return err
+		}
+		return changeDiscoveries(ctx, tx, change.Keys, now)
 	})
 }
 
-// Clean은 오래 쓰지 않은 쌍과 이벤트 기록을 지운다.
+// Clean은 오래 쓰지 않은 쌍, 오래된 찾기와 후보 목록, 이벤트 기록을 지운다.
 func (s *Store) Clean(ctx context.Context, now time.Time) error {
 	_, received := s.DB.Exec(ctx, "DELETE FROM inbox WHERE received_at < $1", now.Add(-keepReceived))
 	_, unused := s.DB.Exec(ctx, "DELETE FROM relations WHERE last_used_on < $1", Today(now).AddDate(0, 0, -keepUnused))
-	return errors.Join(received, unused)
+	_, finished := s.DB.Exec(ctx, "DELETE FROM discoveries WHERE finished_at < $1", now.Add(-keepDiscovery))
+	_, selected := s.DB.Exec(ctx, "DELETE FROM selections WHERE selected_at < $1", now.Add(-keepDiscovery))
+	return errors.Join(received, unused, finished, selected)
 }

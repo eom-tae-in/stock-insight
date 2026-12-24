@@ -1,11 +1,11 @@
 # insight
 
-관계 계산과 관계 찾기를 맡는다. 한 쌍의 판정과 근거 보기가 되고, 데이터가 바뀌면 다시 계산한다. **찾기는 아직 없다.** 실제 검색량으로는 확인하지 못했고 예시 데이터로만 검사했다.
+관계 계산과 관계 찾기를 맡는다. 한 쌍의 판정과 근거 보기, 관계 높은 키워드와 종목 찾기가 되고, 데이터가 바뀌면 다시 계산한다. **실제 검색량과 실제 Claude로는 확인하지 못했고** 예시 데이터와 가짜 응답으로만 검사했다.
 
 ## 다른 서비스와의 관계
 
-- 부르는 곳: `web`(`api-gateway`를 거침)
-- 부르는 대상: `market-data`(주가, 지수, 종목 정보), `trend-data`(관심도), `auth`(서명 열쇠, 서비스 토큰), RabbitMQ
+- 부르는 곳: `web`(`api-gateway`를 거침), `analysis`(찾기 시작)
+- 부르는 대상: `market-data`(주가, 지수, 종목 정보), `trend-data`(관심도), `auth`(서명 열쇠, 서비스 토큰), RabbitMQ, Anthropic API(찾기의 후보)
 - 받는 이벤트: `prices.updated`, `split.detected`, `interest.updated`
 
 ## 판정이 만들어지는 길
@@ -16,6 +16,14 @@
 4. 근거 보기는 저장하지 않고 그 자리에서 계산한다.
 
 계산 규칙과 이유는 [ADR-0011](../../docs/adr/0011-relation-analysis.md)과 [ADR-0030](../../docs/adr/0030-relation-details.md)에 있다.
+
+## 찾기가 끝나는 길
+
+1. `analysis`가 횟수를 세고 부르면 `internal/api`가 찾기를 DB에 적는다. 이미 있으면 그것을 준다.
+2. `internal/discover`가 한 단계씩 나아가게 한다. `internal/llm`으로 후보를 고르고, `trend-data`나 `market-data`에 모아 달라고 한 뒤, 모두 오면 계산한다. 국내 종목은 후보를 고르지 않고 전 종목을 계산한다.
+3. 끝난 찾기는 관심도가 갱신되면 다시 계산하고 30일 뒤 지운다.
+
+이유와 전 종목 계산 시간은 [ADR-0031](../../docs/adr/0031-discovery-details.md)에 있다.
 
 ## 실행과 검사
 
@@ -33,6 +41,8 @@ go test -tags integration ./...   # 빈 PostgreSQL에 Flyway를 적용하고 확
 | `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET` | 다른 서비스를 부를 토큰을 받는 주소와 비밀값                                                |
 | `RABBITMQ_URL`                         | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 보낸 쪽에 남는다 |
 | `MARKET_DATA_URL`, `TREND_DATA_URL`    | 시계열을 받을 주소                                                                          |
+| `ANTHROPIC_API_KEY`                    | 없어도 된다. 없으면 국내 종목만 찾는다. 있으면 쓴 만큼 돈을 낸다                            |
+| `ANTHROPIC_MONTHLY_BUDGET_USD`         | 한 달에 Claude에 쓸 수 있는 가장 큰 돈. 기본 1                                              |
 
 처리하지 못한 이벤트는 큐 `insight.dead`에 30일 남는다.
 

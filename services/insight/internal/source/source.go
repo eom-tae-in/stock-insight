@@ -90,19 +90,24 @@ type answer struct {
 
 // Interest는 관심도를 keys의 순서대로 준다. 20개까지다.
 func (c *Client) Interest(ctx context.Context, unit relation.Unit, keys ...string) ([]*Series, error) {
-	return c.series(ctx, c.TrendData+"/api/v1/interest-series", unit, keys)
+	return c.series(ctx, c.TrendData+"/api/v1/interest-series", unit, interval(unit), keys)
 }
 
 // Prices는 화면용 종가를 keys의 순서대로 준다. 20개까지다.
 func (c *Client) Prices(ctx context.Context, unit relation.Unit, keys ...string) ([]*Series, error) {
-	return c.series(ctx, c.MarketData+"/api/v1/price-series", unit, keys)
+	return c.series(ctx, c.MarketData+"/api/v1/price-series", unit, interval(unit), keys)
 }
 
-func (c *Client) series(ctx context.Context, address string, unit relation.Unit, keys []string) ([]*Series, error) {
-	interval := "day"
+func interval(unit relation.Unit) string {
 	if unit == relation.Week {
-		interval = "week"
+		return "week"
 	}
+	return "day"
+}
+
+func (c *Client) series(
+	ctx context.Context, address string, unit relation.Unit, interval string, keys []string,
+) ([]*Series, error) {
 	var body answer
 	if err := c.get(ctx, address, url.Values{"keys": keys, "interval": {interval}}, &body); err != nil {
 		return nil, err
@@ -164,6 +169,14 @@ const (
 	nasdaq = "INDEX|NASDAQ"
 )
 
+// Benchmarks는 그 나라의 종목에 쓰는 지수를 모두 준다.
+func Benchmarks(country string) []string {
+	if country == "KR" {
+		return []string{kospi, kosdaq}
+	}
+	return []string{sp500, nasdaq}
+}
+
 // Benchmark는 이 종목과 비교할 지수의 키다. ETF와 ETN은 어디에 상장했는지가 내용과 무관해 나라의 대표 지수를 쓴다.
 func (s *Stock) Benchmark() string {
 	switch {
@@ -179,16 +192,14 @@ func (s *Stock) Benchmark() string {
 
 // Stock은 종목 하나를 찾는다. 없으면 ErrNotFound다.
 func (c *Client) Stock(ctx context.Context, key string) (*Stock, error) {
-	var body struct {
-		Items []Stock `json:"items"`
-	}
-	if err := c.get(ctx, c.MarketData+"/api/v1/internal/stocks", url.Values{"keys": {key}}, &body); err != nil {
+	found, err := c.Stocks(ctx, key)
+	if err != nil {
 		return nil, err
 	}
-	if len(body.Items) != 1 {
+	if len(found) != 1 {
 		return nil, fmt.Errorf("%w: %s", ErrNotFound, key)
 	}
-	return &body.Items[0], nil
+	return &found[0], nil
 }
 
 func (c *Client) get(ctx context.Context, address string, query url.Values, target any) error {

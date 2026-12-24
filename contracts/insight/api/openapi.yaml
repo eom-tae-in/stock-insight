@@ -286,6 +286,7 @@ paths:
       description: |
         `analysis`가 횟수를 확인한 뒤 부른다. 사용자 번호는 받지 않는다.
         진행 중이거나 30일 안에 끝난 것이 있으면 그것을 주고 `created: false`다. 실패로 끝난 것은 새로 시작한다.
+        후보를 고를 LLM이나 국내 가격이 아직 준비되지 않았으면 503이다. `KR_STOCK`은 LLM 없이 된다.
       security:
         - serviceToken: []
       requestBody:
@@ -356,7 +357,9 @@ components:
       description: 시계열 키. 부르는 쪽은 만들지 않고 받은 그대로 쓴다. 읽어도 되는 것은 첫 `|` 앞의 종류뿐이다. `KR`·`US`·`INDEX`는 `market-data`, `naver`·`google`은 `trend-data`의 것이다
     Market:
       type: string
-      enum: [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX]
+      enum:
+        [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX, NYSE_ARCA, CBOE, IEX, TXSE, OTHER]
+      description: 미국 ETF는 대부분 NYSE_ARCA, NASDAQ, CBOE에 있다. OTHER는 아직 이름을 붙이지 않은 새 거래소다
     ProductType:
       type: string
       enum: [STOCK, ETF, ETN]

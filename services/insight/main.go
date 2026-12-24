@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/api"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/calculate"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/discover"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/llm"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/messaging"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/source"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/store"
@@ -55,6 +58,10 @@ func run() error {
 		HTTP:       source.NewHTTPClient(ctx, settings["OIDC_TOKEN_URI"], settings["OIDC_CLIENT_SECRET"]),
 	}
 	worker := calculate.NewWorker(data, client, time.Now)
+	discoveries, err := newDiscoveries(data, client)
+	if err != nil {
+		return err
+	}
 	messenger := &messaging.Messenger{
 		URL:       settings["RABBITMQ_URL"],
 		Store:     data,
@@ -69,10 +76,14 @@ func run() error {
 		Auth:   api.NewAuth(ctx, settings["OIDC_ISSUER"], settings["OIDC_JWKS_URI"]),
 		Now:    time.Now,
 		Wake:   worker.Wake,
+
+		Discoveries: discoveries,
 	}).Routes(mux)
 
 	var background sync.WaitGroup
 	background.Go(func() { worker.Run(ctx) })
+	background.Go(func() { discoveries.Run(ctx) })
+	background.Go(func() { clean(ctx, data) })
 	background.Go(func() { messenger.Run(ctx) })
 	defer background.Wait()
 	defer stop()
@@ -94,6 +105,39 @@ func run() error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return server.Shutdown(shutdown)
+}
+
+// newDiscoveries는 Claude의 열쇠가 없으면 국내 종목만 찾는 일꾼을 만든다.
+func newDiscoveries(data *store.Store, client *source.Client) (*discover.Worker, error) {
+	dollars := 1.0
+	if text := os.Getenv("ANTHROPIC_MONTHLY_BUDGET_USD"); text != "" {
+		var err error
+		if dollars, err = strconv.ParseFloat(text, 64); err != nil || !(dollars >= 0 && dollars <= 1e6) {
+			return nil, errors.New("ANTHROPIC_MONTHLY_BUDGET_USD must be a dollar amount")
+		}
+	}
+	var selector discover.Selector
+	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" {
+		selector = llm.New(key)
+	} else {
+		slog.Warn("ANTHROPIC_API_KEY is empty, only korean stocks can be discovered")
+	}
+	return discover.NewWorker(data, client, selector, int64(dollars*1e9), time.Now), nil
+}
+
+const cleanEvery = time.Hour
+
+// clean은 오래된 것을 한 시간마다 지운다.
+func clean(ctx context.Context, data *store.Store) {
+	for ctx.Err() == nil {
+		if err := data.Clean(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("old records were not removed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(cleanEvery):
+		}
+	}
 }
 
 // routes는 ping으로 DB에 닿는지 확인한다. DB가 멈춰도 살아 있다는 신호(livez)는 유지한다.
