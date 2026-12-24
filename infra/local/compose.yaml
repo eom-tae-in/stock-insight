@@ -164,6 +164,11 @@ services:
     build: ../../services/market-data
     environment:
       DATABASE_URL: postgres://market_data:${MARKET_DATA_DB_PASSWORD:-local-market-data}@postgres:5432/market_data
+      OIDC_ISSUER: http://localhost:8081
+      OIDC_JWKS_URI: http://auth:8080/oauth2/jwks
+      # 실제 공급원은 .env에 적었을 때만 부른다.
+      FSC_SERVICE_KEY: ${FSC_SERVICE_KEY:-}
+      US_COLLECTION: ${US_COLLECTION:-}
     depends_on:
       market-data-migrate:
         condition: service_completed_successfully

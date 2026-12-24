@@ -387,7 +387,8 @@ components:
           enum: [KR, US]
         market:
           type: string
-          enum: [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX]
+          enum: [KOSPI, KOSDAQ, NYSE, NASDAQ, AMEX, NYSE_ARCA, CBOE, IEX]
+          description: 미국 ETF는 대부분 NYSE_ARCA, NASDAQ, CBOE에 있다
         product_type:
           type: string
           enum: [STOCK, ETF, ETN]
