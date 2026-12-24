@@ -4,9 +4,11 @@ import { useRouter } from 'next/navigation'
 import { useCards, useStockSearch } from '@/lib/api/queries'
 import type { Card } from '@/lib/types'
 import { LoadError } from '@/components/common/load-error'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   keywordOptions,
+  NO_STOCK,
   OptionRow,
   optionHref,
   stockOption,
@@ -14,6 +16,9 @@ import {
 } from './options'
 import { Kbd, SearchField } from './search-field'
 import { useDebounced } from './use-debounced'
+
+/** 처음에 보여 줄 종목의 수. 키워드가 화면 밖으로 밀리지 않게 한다. */
+const FIRST_STOCKS = 4
 
 const sameWord = (a: string, b: string) =>
   a.normalize('NFKC').trim().toLowerCase() ===
@@ -42,13 +47,17 @@ export function SearchPanel({
   const listId = useId()
   const [text, setText] = useState('')
   const [active, setActive] = useState(0)
+  const [all, setAll] = useState(false)
   const query = useDebounced(text.trim())
   const search = useStockSearch(query)
   const stocks = useCards('STOCKS')
   const keywords = useCards('KEYWORDS')
   const saved = [...(stocks.data ?? []), ...(keywords.data ?? [])]
 
-  const found = (search.data ?? []).map(stockOption)
+  const matched = (search.data ?? []).map(stockOption)
+  // 하나만 더 있으면 단추 대신 그 종목을 보여 준다.
+  const folded = !all && matched.length > FIRST_STOCKS + 1
+  const found = folded ? matched.slice(0, FIRST_STOCKS) : matched
   const words = query ? keywordOptions(query) : []
   const options = search.isSuccess ? [...found, ...words] : []
 
@@ -89,6 +98,7 @@ export function SearchPanel({
         onChange={event => {
           setText(event.target.value)
           setActive(0)
+          setAll(false)
         }}
         onKeyDown={event => {
           // 한글을 조합하는 동안의 Enter는 글자를 끝내는 것이지 고르는 것이 아니다.
@@ -134,9 +144,17 @@ export function SearchPanel({
           {found.length > 0 ? (
             found.map(row)
           ) : (
-            <p className="text-text-secondary px-3 pb-3 text-sm">
-              이름이 같은 종목은 없어요
-            </p>
+            <p className="text-text-secondary px-3 pb-3 text-sm">{NO_STOCK}</p>
+          )}
+          {folded && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setAll(true)}
+              className="text-text-secondary ml-1 max-md:h-10"
+            >
+              종목 {matched.length - FIRST_STOCKS}개 더 보기
+            </Button>
           )}
           <Heading>
             {found.length > 0 ? '키워드' : '키워드로 볼 수 있어요'}

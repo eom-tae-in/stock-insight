@@ -131,6 +131,30 @@ export function describeConditions(conditions: {
   return parts.length ? parts.join(' · ') : '전체'
 }
 
+/** 기본값에서 바꾼 조건. 바꾼 것이 없으면 빈 글자다. */
+export function chosenConditions(
+  conditions: Parameters<typeof describeConditions>[0] = {}
+): string {
+  const text = describeConditions(conditions)
+  return text === '전체' || conditions.geo === 'WW' ? '' : text
+}
+
+/**
+ * 차트에 적는 키워드의 이름. 성별이나 연령, 지역을 골랐으면 함께 적는다.
+ * 같은 말이 둘이면 어디서 온 것인지도 적어 구분한다.
+ */
+export function interestName(
+  name: string,
+  provider: Provider,
+  conditions: Parameters<typeof describeConditions>[0] = {},
+  twice = false
+): string {
+  if (twice)
+    return `${name} (${providerName(provider)} · ${describeConditions(conditions)})`
+  const chosen = chosenConditions(conditions)
+  return chosen ? `${name} (${chosen})` : name
+}
+
 /** 카드의 주인공과 상대. 내 종목은 종목이, 내 키워드는 키워드가 주인공이다. */
 export function cardNames(card: Card) {
   const stock = card.stock?.name

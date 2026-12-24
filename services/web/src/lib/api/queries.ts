@@ -212,6 +212,10 @@ async function lookupRelations(pairs: readonly Pair[], signal: AbortSignal) {
   return pages.flatMap(page => page.items)
 }
 
+/** 계산은 보통 1~2초면 끝난다. 처음에는 자주 묻고 갈수록 드물게 묻는다. */
+const pendingInterval = (asked: number) =>
+  asked < 4 ? 1_500 : asked < 20 ? 5_000 : 30_000
+
 export function cardPair(card: Card): Pair | null {
   return card.keyword && card.stock
     ? {
@@ -239,9 +243,7 @@ export function useRelations(cards: readonly Card[] | undefined) {
     placeholderData: previous => previous,
     refetchInterval: ({ state }) =>
       state.data?.some(item => item.state === 'PENDING')
-        ? state.dataUpdateCount < 20
-          ? 5_000
-          : 30_000
+        ? pendingInterval(state.dataUpdateCount)
         : false,
   })
   const relations = new Map(
@@ -267,11 +269,7 @@ export function usePairRelation(pair: Pair | null) {
     enabled: pair !== null,
     staleTime: SERIES_STALE,
     refetchInterval: ({ state }) =>
-      state.data === null
-        ? state.dataUpdateCount < 20
-          ? 5_000
-          : 30_000
-        : false,
+      state.data === null ? pendingInterval(state.dataUpdateCount) : false,
   })
 }
 

@@ -22,6 +22,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
+          // 라이브러리의 기본 글꼴 대신 앱의 글꼴을 쓴다.
+          fontFamily: 'inherit',
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
