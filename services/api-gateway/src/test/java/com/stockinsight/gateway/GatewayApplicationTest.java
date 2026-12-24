@@ -90,6 +90,18 @@ class GatewayApplicationTest {
     }
 
     @Test
+    void onlyMailLinksWorkWithoutToken() throws Exception {
+        for (String link : List.of("/api/v1/weekly-mail/confirmation", "/api/v1/weekly-mail/unsubscription")) {
+            assertThat(new Client(port).post(link).body()).as(link).isEqualTo("analysis");
+            assertThat(get(link, null).statusCode()).as(link).isEqualTo(401);
+        }
+        SERVICES.lastHeaders = null;
+        assertThat(new Client(port).post("/api/v1/weekly-mail").statusCode()).isEqualTo(401);
+        assertThat(new Client(port).post("/api/v1/weekly-mail/confirmation/../../cards").statusCode()).isIn(400, 401, 404);
+        assertThat(SERVICES.lastHeaders).isNull();
+    }
+
+    @Test
     void forgedTokensAreRejected() throws Exception {
         assertRejected("not-a-token");
         assertRejected(SERVICES.token(claims -> claims, FakeServices.newKey()));

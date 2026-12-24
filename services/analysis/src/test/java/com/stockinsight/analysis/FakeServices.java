@@ -17,6 +17,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
@@ -60,6 +61,10 @@ final class FakeServices {
     /** 시계열과 찾기의 상태. 없으면 수집한 적이 없는 것이다. */
     final Map<String, String> states = new ConcurrentHashMap<>();
     final Map<String, UUID> discoveries = new ConcurrentHashMap<>();
+    /** 지난주의 전년 대비와 13주선 괴리(%). 없으면 점이 없다. */
+    final Map<String, Double> weekly = new ConcurrentHashMap<>();
+    volatile LocalDate week = LocalDate.EPOCH;
+    volatile LocalDate koreanPricesEnd = LocalDate.EPOCH;
     /** 이 서비스는 503으로 답한다. */
     final Set<String> down = ConcurrentHashMap.newKeySet();
     /** 받은 요청. "서비스 방법 주소 본문" */
@@ -93,6 +98,7 @@ final class FakeServices {
     void reset() {
         states.clear();
         discoveries.clear();
+        weekly.clear();
         down.clear();
         received.clear();
         broken.clear();
@@ -181,12 +187,30 @@ final class FakeServices {
             case "/api/v1/internal/interest-keys" -> new Answer(200, Map.of("items", interestKeys(query.get("keys"))));
             case "/api/v1/internal/stocks" -> stocks(query.get("keys"));
             case "/api/v1/internal/collections" -> collect(service, request.get("series_keys").get(0).asString());
-            case "/api/v1/price-series" -> prices(query.get("keys"));
+            case "/api/v1/interest-series" -> interest(keys(uri));
+            case "/api/v1/price-series" -> prices(keys(uri), query.get("interval"));
             case "/api/v1/internal/discoveries" -> discover(
                     request.get("base_series_key").asString(), request.get("target").asString());
             case "/api/v1/discoveries" -> found(query.get("base_series_key"), query.get("target"));
             default -> throw new IllegalStateException(method + " " + path);
         };
+    }
+
+    private static List<String> keys(URI uri) {
+        return UriComponentsBuilder.fromUri(uri).build(true).getQueryParams().get("keys").stream()
+                .map(key -> UriUtils.decode(key, StandardCharsets.UTF_8))
+                .toList();
+    }
+
+    private Answer interest(List<String> keys) {
+        String series = keys.stream().map(key -> """
+                {"series_key": "%s", "provider": "NAVER", "keyword": "키워드", "interval": "week", "resolution": "week",
+                 "state": "READY", "updated_at": null, "revision": 1, "range": {"start": null, "end": null}, "points": [%s],
+                 "missing": []}
+                """.formatted(key, !weekly.containsKey(key) ? "" : """
+                {"date": "%s", "covers": {"start": "%s", "end": "%s"}, "value": 50, "average": null, "yoy_percent": %s}
+                """.formatted(week, week, week.plusDays(6), weekly.get(key)))).collect(Collectors.joining(","));
+        return new Answer(200, JSON.readTree("{\"series\": [" + series + "]}"));
     }
 
     private List<Object> interestKeys(String key) {
@@ -216,14 +240,21 @@ final class FakeServices {
         return new Answer(202, Map.of("items", List.of(Map.of("series_key", key, "state", state, "created", created))));
     }
 
-    private Answer prices(String key) {
-        if (!STOCKS.containsKey(key)) {
+    private Answer prices(List<String> keys, String interval) {
+        if (keys.stream().anyMatch(key -> !STOCKS.containsKey(key) && !key.startsWith("INDEX|"))) {
             return Answer.problem(404, "SERIES_NOT_FOUND");
         }
-        return new Answer(200, JSON.readTree("""
-                {"series": [{"series_key": "%s", "name": "이름", "currency": "USD", "interval": "month", "state": "%s",
-                 "updated_at": null, "range": {"start": null, "end": null}, "points": [], "missing": [], "splits": []}]}
-                """.formatted(key, states.getOrDefault(key, "NOT_COLLECTED"))));
+        String series = keys.stream().map(key -> """
+                {"series_key": "%s", "name": "이름", "currency": "USD", "interval": "%s", "state": "%s",
+                 "updated_at": null, "range": {"start": null, "end": %s}, "points": [%s], "missing": [], "splits": []}
+                """.formatted(
+                key, interval, states.getOrDefault(key, "NOT_COLLECTED"),
+                key.startsWith("INDEX|") ? "\"" + koreanPricesEnd + "\"" : null,
+                !weekly.containsKey(key) ? "" : """
+                {"date": "%s", "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1, "traded_close": 1,
+                 "average": 1, "yoy_percent": null, "gap_percent": %s}
+                """.formatted(week, weekly.get(key)))).collect(Collectors.joining(","));
+        return new Answer(200, JSON.readTree("{\"series\": [" + series + "]}"));
     }
 
     private Answer discover(String key, String target) {

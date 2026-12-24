@@ -10,7 +10,7 @@ report() { # 결과, 설명
 }
 
 running=$(docker compose -f compose.yaml ps --status running --format '{{.Service}} {{.Health}}')
-for service in web api-gateway auth analysis market-data trend-data insight fake-social postgres rabbitmq redis; do
+for service in web api-gateway auth analysis market-data trend-data insight fake-social mailpit postgres rabbitmq redis; do
   if echo "$running" | grep -qx "$service healthy"; then
     report 통과 "$service 준비됨"
   else

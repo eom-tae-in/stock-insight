@@ -29,6 +29,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import tools.jackson.databind.JsonNode;
@@ -44,6 +46,16 @@ abstract class ServiceTest {
     static final String NVDA = "US|NVDA";
     static final String SAMSUNG = "KR|005930";
     static final FakeServices SERVICES = new FakeServices();
+
+    /** 받은 메일을 보여 주는 가짜 메일 서버. chaos로 거절하게 할 수 있다. */
+    static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.35.1")
+            .withExposedPorts(1025, 8025)
+            .withEnv("MP_ENABLE_CHAOS", "true")
+            .waitingFor(Wait.forHttp("/readyz").forPort(8025));
+
+    static {
+        MAILPIT.start();
+    }
 
     private static final Contract CONTRACT = new Contract("analysis");
     private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -112,6 +124,12 @@ abstract class ServiceTest {
         registry.add("OIDC_CLIENT_SECRET", () -> "analysis-secret");
         registry.add("MARKET_DATA_URL", () -> SERVICES.url("/market-data"));
         registry.add("TREND_DATA_URL", () -> SERVICES.url("/trend-data"));
+        registry.add("SMTP_HOST", MAILPIT::getHost);
+        registry.add("SMTP_PORT", () -> MAILPIT.getMappedPort(1025));
+        registry.add("SMTP_STARTTLS", () -> false);
+        registry.add("MAIL_FROM", () -> "no-reply@example.com");
+        registry.add("WEB_URL", () -> "https://web.example");
+        registry.add("WEEKLY_MAIL_SCHEDULE", () -> "-"); // 검사가 직접 부른다
         registry.add("INSIGHT_URL", () -> SERVICES.url("/insight"));
     }
 

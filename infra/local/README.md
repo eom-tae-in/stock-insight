@@ -28,6 +28,7 @@ docker compose -f infra/local/compose.yaml -f infra/local/compose.real-social.ya
 | <http://localhost:8080>  | `api-gateway`                                                     |
 | <http://localhost:8081>  | `auth`                                                            |
 | <http://localhost:8090>  | 가짜 소셜 로그인                                                  |
+| <http://localhost:8025>  | 가짜 우편함. 서비스가 보낸 메일이 모두 여기로 온다                |
 | <http://localhost:15672> | RabbitMQ 관리 화면. 계정 `stock-insight`, 비밀번호 `local-only`   |
 | `localhost:15432`        | PostgreSQL. DB와 계정 이름은 서비스 이름과 같다(`-`는 `_`로 바꿈) |
 | `localhost:16379`        | Redis                                                             |

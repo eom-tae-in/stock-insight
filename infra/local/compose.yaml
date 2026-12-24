@@ -91,6 +91,17 @@ services:
       timeout: 3s
       retries: 10
 
+  # 가짜 우편함. 메일을 밖으로 보내지 않고 http://localhost:8025에서 보여 준다.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - 127.0.0.1:8025:8025
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   auth:
     image: stock-insight/auth:local
     build: ../../services/auth
@@ -150,8 +161,17 @@ services:
       MARKET_DATA_URL: http://market-data:8080
       TREND_DATA_URL: http://trend-data:8080
       INSIGHT_URL: http://insight:8080
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_STARTTLS: 'false'
+      MAIL_FROM: no-reply@example.com
+      WEB_URL: http://localhost:3000
+      # 요일과 상관없이 5초마다 보낼 것을 찾는다. 한 사람에게 한 주에 한 번 가는 것은 같다.
+      WEEKLY_MAIL_SCHEDULE: '*/5 * * * * *'
     depends_on:
       postgres:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
     healthcheck: *java-health
 

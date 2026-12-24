@@ -1,26 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { addInterest, addMarket } from './sample-data'
+import { addInterest, addMarket, moveThisWeek } from './sample-data'
 import { interestKey, saveCard, signUp, sql } from './support'
 
 // 첫 방문부터 이번 주 변화까지. 주가와 관심도, 다른 사용자의 저장은 지어낸 값이다.
-
-/** 최근 13주의 관심도는 세 배로 올리고, 마지막 두 주의 주가는 반으로 내린다. */
-function moveThisWeek(id: string, key: string) {
-  sql(
-    'trend_data',
-    `update revisions set "values" = (
-       select array_agg(case when n > cardinality("values") - 100 then value else value / 3 end order by n)
-       from unnest("values") with ordinality made (value, n)
-     ) where series_id = (select id from series where series_key = '${key}')`
-  )
-  sql(
-    'market_data',
-    `update prices set open = open / 2, high = high / 2, low = low / 2, close = close / 2
-     where date > current_date - 14
-       and instrument_id = (select id from instruments where ticker = '${id}-0')`
-  )
-}
 
 test('로그인하지 않아도 소개와 예시를 본다', async ({ page }) => {
   await page.goto('/')

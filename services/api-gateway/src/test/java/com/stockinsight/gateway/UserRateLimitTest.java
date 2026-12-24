@@ -45,4 +45,15 @@ class UserRateLimitTest {
 
         assertThat(new Client(port).get("/api/v1/usage", SERVICES.token()).statusCode()).isEqualTo(200);
     }
+
+    @Test
+    void mailLinksShareOneLimit() throws Exception {
+        String link = "/api/v1/weekly-mail/unsubscription";
+        for (int i = 0; i < 5; i++) {
+            HttpResponse<String> passed = new Client(port).post(link);
+            assertThat(passed.statusCode()).isEqualTo(200);
+            assertThat(passed.body()).isEqualTo("analysis");
+        }
+        assertThat(new Client(port).post(link).statusCode()).isEqualTo(429);
+    }
 }

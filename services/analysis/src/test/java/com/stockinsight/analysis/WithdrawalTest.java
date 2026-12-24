@@ -19,6 +19,7 @@ class WithdrawalTest extends ServiceTest {
         UUID notice = jdbc.queryForObject(
                 "insert into notices (level, title, body) values ('INFO', '공지', '내용') returning id", UUID.class);
         send("PUT", "/api/v1/notices/" + notice + "/dismissal", null);
+        send("PUT", "/api/v1/weekly-mail", Map.of("address", "person@example.com"));
         assertThat(rows(userId)).allSatisfy((table, count) -> assertThat(count).as(table).isPositive());
 
         assertThat(erase(SERVICES.serviceToken("auth"), userId).status()).isEqualTo(204);
