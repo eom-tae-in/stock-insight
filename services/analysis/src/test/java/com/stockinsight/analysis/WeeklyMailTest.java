@@ -40,12 +40,16 @@ class WeeklyMailTest extends ServiceTest {
     private WeeklyMailController controller;
 
     @Autowired
+    private ConfirmationLimit limit;
+
+    @Autowired
     private JavaMailSenderImpl smtp;
 
     @BeforeEach
     void start() throws Exception {
         jdbc.update("delete from weekly_mails");
         jdbc.update("delete from mail_counts");
+        jdbc.update("delete from confirmation_mail_counts");
         mailpit("DELETE", "/api/v1/messages", "{}");
         SERVICES.week = WEEK;
         SERVICES.koreanPricesEnd = WEEK.plusDays(4);
@@ -108,6 +112,33 @@ class WeeklyMailTest extends ServiceTest {
         }
         assertThat(ask("a5@example.com").code()).isEqualTo("DAILY_LIMIT_EXCEEDED");
         assertThat(mails()).hasSize(5);
+    }
+
+    @Test
+    void oneAddressGetsThreeConfirmationsADayFromAnyone() throws Exception {
+        for (String same : List.of("victim@example.com", "Victim@Example.com", "victim+1@example.com")) {
+            assertThat(ask(UUID.randomUUID(), same).status()).isEqualTo(200);
+        }
+        UUID another = UUID.randomUUID();
+        assertThat(ask(another, "victim@example.com").code()).isEqualTo("DAILY_LIMIT_EXCEEDED");
+        assertThat(ask(another, "someone@example.com").status()).as("다른 주소는 된다").isEqualTo(200);
+        assertThat(mails()).hasSize(4);
+
+        clock.moveTo(MONDAY.plusDays(1).toInstant());
+        limit.clean();
+        assertThat(jdbc.queryForObject("select count(*) from confirmation_mail_counts", Integer.class)).isZero();
+        assertThat(ask(another, "victim@example.com").status()).isEqualTo(200);
+    }
+
+    @Test
+    void confirmationsLeaveRoomForTheWeeklyMails() throws Exception {
+        turnOn();
+        savedSurge();
+        jdbc.update("update mail_counts set sent = 100, confirmations = 100");
+        assertThat(ask(UUID.randomUUID(), "new@example.com").code()).isEqualTo("UPSTREAM_UNAVAILABLE");
+        assertThat(mails()).isEmpty();
+        runAt(MONDAY);
+        assertThat(mails()).hasSize(1);
     }
 
     @Test

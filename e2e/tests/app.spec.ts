@@ -43,14 +43,17 @@ test('설정에서 홈 화면에 추가하는 방법을 알려 준다', async ({
   await expect(page.getByRole('heading', { name: '화면 모드' })).toBeVisible()
   const guide = page.getByRole('heading', { name: '홈 화면에 추가' })
   await expect(guide).toHaveCount(0)
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      Object.assign(new Event('beforeinstallprompt'), {
-        prompt: () => (document.title = '설치 창'),
-      })
+  // 화면의 코드가 이벤트를 듣기 시작한 때를 밖에서 알 수 없어, 받을 때까지 다시 보낸다.
+  await expect(async () => {
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        Object.assign(new Event('beforeinstallprompt'), {
+          prompt: () => (document.title = '설치 창'),
+        })
+      )
     )
-  )
-  await expect(guide).toBeVisible()
+    await expect(guide).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 10_000 })
   await page.getByRole('button', { name: '추가하기' }).click()
   await expect(page).toHaveTitle('설치 창')
   await expect(guide).toHaveCount(0)

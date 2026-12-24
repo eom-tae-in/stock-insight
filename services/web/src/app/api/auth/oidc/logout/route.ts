@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
+import { readBody } from '@/server/body'
 import {
   authCookieName,
   authCookieOptions,
@@ -12,11 +13,10 @@ import { oidcErrorResponse, requestSession } from '@/server/oidc/http'
 export async function POST(request: NextRequest) {
   try {
     const session = await requestSession()
-    const form = await request.formData()
-    const csrf = form.get('csrf')
+    const form = new TextDecoder().decode(await readBody(request))
     checkCsrf(
       request.headers.get('origin'),
-      typeof csrf === 'string' ? csrf : null,
+      new URLSearchParams(form).get('csrf'),
       session
     )
     const id = (await cookies()).get(authCookieName())?.value

@@ -51,4 +51,4 @@ npm run dev
 | `src/components` | 화면. `ui`는 공통 부품, `chart`는 차트                 |
 | `tests/fixtures` | 단위 검사가 쓰는 가짜 로그인 서버와 Redis              |
 
-화면의 기준은 [화면 명세](../../docs/UI_SPEC.md), 만들며 정한 것은 [ADR-0032](../../docs/adr/0032-web-screen-details.md)에 있다.
+화면의 기준은 [화면 명세](../../docs/UI_SPEC.md), 만들며 정한 것은 [ADR-0032](../../docs/adr/0032-web-screen-details.md)에 있다. 밖의 스크립트, 이미지, 글꼴을 더하면 브라우저가 막으므로 `src/server/csp.ts`를 함께 고친다([ADR-0036](../../docs/adr/0036-security-review.md)).
