@@ -4,7 +4,12 @@ import ky from 'ky'
 import { randomBytes } from 'node:crypto'
 import { startOidcProvider, stop } from '../../../tests/fixtures/oidc-provider'
 import { startRedisFixture } from '../../../tests/fixtures/redis-server'
-import { authorizationUrl, exchangeCode, type LoginFlow } from './provider'
+import {
+  authorizationUrl,
+  exchangeCode,
+  revokeTokens,
+  type LoginFlow,
+} from './provider'
 import { authStore, seal, unseal } from './store'
 import {
   createSession,
@@ -22,7 +27,8 @@ describe('OIDC protocol and Redis session', () => {
     provider = await startOidcProvider()
     redis = await startRedisFixture()
     vi.stubEnv('OIDC_ISSUER', provider.issuer)
-    vi.stubEnv('OIDC_CLIENT_ID', 'stock-insight-web')
+    vi.stubEnv('OIDC_CLIENT_ID', 'web')
+    vi.stubEnv('OIDC_CLIENT_SECRET', provider.clientSecret)
     vi.stubEnv('OIDC_ALLOW_LOCAL_HTTP', 'true')
     vi.stubEnv('WEB_ORIGIN', 'http://localhost:3000')
     vi.stubEnv('ANALYSIS_GATEWAY_URL', 'http://localhost:8080')
@@ -42,7 +48,7 @@ describe('OIDC protocol and Redis session', () => {
       verifier: 'a'.repeat(43),
       next: '/trends-jobs',
     }
-    const response = await ky(await authorizationUrl(flow), {
+    const response = await ky(await authorizationUrl(flow, 'kakao'), {
       redirect: 'manual',
       throwHttpErrors: false,
     })
@@ -54,7 +60,7 @@ describe('OIDC protocol and Redis session', () => {
   it('exchanges a PKCE code and stores tokens encrypted outside the browser', async () => {
     const { flow, url } = await login()
     const tokens = await exchangeCode(url, flow)
-    const created = await createSession(tokens)
+    const created = await createSession(tokens, '카카오 계정')
     const raw = await (await authStore()).read(`session:${created.id}`)
     expect(raw).not.toContain('fixture-access')
     expect((await readSession(created.id))?.subject).toBe('fixture-user')
@@ -93,7 +99,10 @@ describe('OIDC protocol and Redis session', () => {
 
   it('deletes a session when its refresh grant was revoked', async () => {
     const { flow, url } = await login()
-    const created = await createSession(await exchangeCode(url, flow))
+    const created = await createSession(
+      await exchangeCode(url, flow),
+      '카카오 계정'
+    )
     const database = await authStore()
     await database.put(
       `session:${created.id}`,
@@ -106,7 +115,10 @@ describe('OIDC protocol and Redis session', () => {
 
   it('enforces the absolute session deadline', async () => {
     const { flow, url } = await login()
-    const created = await createSession(await exchangeCode(url, flow))
+    const created = await createSession(
+      await exchangeCode(url, flow),
+      '카카오 계정'
+    )
     const database = await authStore()
     await database.put(
       `session:${created.id}`,
@@ -119,7 +131,10 @@ describe('OIDC protocol and Redis session', () => {
 
   it('refreshes once when concurrent requests use the same expired access token', async () => {
     const { flow, url } = await login()
-    const created = await createSession(await exchangeCode(url, flow))
+    const created = await createSession(
+      await exchangeCode(url, flow),
+      '카카오 계정'
+    )
     const database = await authStore()
     await database.put(
       `session:${created.id}`,
@@ -142,7 +157,10 @@ describe('OIDC protocol and Redis session', () => {
 
   it('cannot resurrect a logged-out session through a delayed refresh', async () => {
     const { flow, url } = await login()
-    const created = await createSession(await exchangeCode(url, flow))
+    const created = await createSession(
+      await exchangeCode(url, flow),
+      '카카오 계정'
+    )
     const database = await authStore()
     await database.lock(`session:${created.id}`, 'ticket')
     await deleteSession(created.id)
@@ -158,6 +176,20 @@ describe('OIDC protocol and Redis session', () => {
     await database.unlock(`session:${created.id}`, 'ticket')
   })
 
+  it('revokes the refresh token on logout', async () => {
+    const { flow, url } = await login()
+    const tokens = await exchangeCode(url, flow)
+    await revokeTokens(tokens)
+    expect(provider.revoked()).toEqual([tokens.refreshToken])
+  })
+
+  it('sends the chosen social provider and asks only for openid', async () => {
+    const { flow } = await login()
+    const url = await authorizationUrl(flow, 'naver')
+    expect(url.searchParams.get('provider')).toBe('naver')
+    expect(url.searchParams.get('scope')).toBe('openid')
+  })
+
   it('consumes an authorization transaction only once', async () => {
     const database = await authStore()
     await database.put('flow:one-time', seal({ state: 'unique' }), 60)
@@ -167,7 +199,10 @@ describe('OIDC protocol and Redis session', () => {
 
   it('rejects ciphertext tampering', async () => {
     const { flow, url } = await login()
-    const created = await createSession(await exchangeCode(url, flow))
+    const created = await createSession(
+      await exchangeCode(url, flow),
+      '카카오 계정'
+    )
     const ciphertext = Buffer.from(seal(created.session), 'base64url')
     ciphertext[15] = (ciphertext[15] ?? 0) ^ 1
     expect(() =>
@@ -177,7 +212,10 @@ describe('OIDC protocol and Redis session', () => {
 
   it('rejects cross-origin and missing-CSRF mutations', async () => {
     const { flow, url } = await login()
-    const created = await createSession(await exchangeCode(url, flow))
+    const created = await createSession(
+      await exchangeCode(url, flow),
+      '카카오 계정'
+    )
     expect(() =>
       checkCsrf('https://other.example', created.session.csrf, created.session)
     ).toThrow()

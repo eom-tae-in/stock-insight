@@ -31,7 +31,7 @@ export default async function LoginPage({
     return (
       <OidcLogin
         nextPath={safeOidcNext(params?.next ?? null)}
-        failed={params?.error === 'auth_error'}
+        error={params?.error}
       />
     )
   const nextPath = getSafeNextPath(params?.next)

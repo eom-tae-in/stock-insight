@@ -6,7 +6,7 @@
 
 - 검색 관심도와 주가를 비교하는 공개 웹 서비스를 **새 구조로 다시 만드는 중**이다. 새 구조는 2026-12-23에 사용자가 확정했다.
 - 서비스 7개는 모두 이 저장소의 `services/<이름>/`에 만든다(ADR-0024). 조직이나 새 저장소를 만들지 않는다. 서비스마다 `AGENTS.md`와 `README.md`가 있고, 의존성과 검사 명령도 따로다.
-- **옛 코드는 `services/web` 안에만 있다.** 옛 앱(Next.js + Supabase)이며 5-A에서 새 화면으로 바꾸고 지운다. 다른 폴더는 옛 앱을 쓰지 않는다. `auth`, `analysis`, `market-data`, `trend-data`, `insight`는 상태 확인만 되는 뼈대다. 새 서비스를 만들면서 옛 앱을 함께 고치지 않는다.
+- **옛 코드는 `services/web` 안에만 있다.** 옛 앱(Next.js + Supabase)이며 5-A에서 새 화면으로 바꾸고 지운다. 다른 폴더는 옛 앱을 쓰지 않는다. `auth`와 `api-gateway`는 로그인까지 동작하고, `analysis`, `market-data`, `trend-data`, `insight`는 상태 확인만 되는 뼈대다. 새 서비스를 만들면서 옛 앱을 함께 고치지 않는다.
 - 어디까지 했고 다음이 무엇인지는 `docs/ROADMAP.md`에만 적는다.
 
 ## 시작하는 순서
@@ -84,11 +84,11 @@
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | 맨 위                                                             | `npm run format:check` (전체 포맷)                                                               |
 | `services/web`                                                    | `npm run check`, `npm run build`                                                                 |
-| `services/api-gateway`                                            | `./gradlew --no-daemon build`                                                                    |
-| `services/auth`, `services/analysis`                              | `./gradlew --no-daemon build`, `./gradlew --no-daemon integrationTest`(Docker)                   |
+| `services/api-gateway`, `services/auth`, `services/analysis`      | `./gradlew --no-daemon build`, `./gradlew --no-daemon integrationTest`(Docker)                   |
 | `services/market-data`, `services/trend-data`, `services/insight` | `go test ./...`, `go test -tags integration ./...`(Docker)                                       |
 | 맨 위 (경계)                                                      | `node .github/checks/boundaries.mjs`, `node --test .github/checks/*.test.mjs`                    |
 | `infra/local`                                                     | `docker compose -f infra/local/compose.yaml up --build --wait` 뒤 `infra/local/check.sh`(Docker) |
+| `e2e`                                                             | 전체를 띄운 뒤 `npm test` ([방법](./e2e/README.md))                                              |
 | `contracts`                                                       | `npm run check`, `npm run lint:openapi`                                                          |
 
 - 바꾼 것에 필요한 검사만 돌린다. 문서만 바꿨으면 `npm run format:check`로 충분하다. 빌드에 필요한 환경 변수와 나머지 명령은 각 폴더의 README에 있다.

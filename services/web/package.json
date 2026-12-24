@@ -9,6 +9,7 @@
     "dev": "next dev --turbopack",
     "dev:node": "next dev --turbopack",
     "build": "next build --turbopack",
+    "gen:api": "openapi-typescript ../../contracts/auth/api/openapi.yaml -o src/server/api/auth.ts",
     "start": "next start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -88,6 +89,7 @@
     "eslint-config-next": "15.5.27",
     "eslint-config-prettier": "^10.1.8",
     "jsdom": "^29.1.1",
+    "openapi-typescript": "^7.13.0",
     "react-doctor": "0.9.17",
     "react-grab": "0.2.0",
     "react-scan": "0.5.7",
@@ -101,8 +103,8 @@
   "lint-staged": {
     "*.{js,jsx,mjs,ts,tsx}": [
       "eslint --fix",
-      "prettier --write"
+      "prettier --write --ignore-path ../../.prettierignore"
     ],
-    "*.{json,css,md}": "prettier --write"
+    "*.{json,css,md}": "prettier --write --ignore-path ../../.prettierignore"
   }
 }

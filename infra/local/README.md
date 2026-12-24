@@ -8,13 +8,20 @@ infra/local/check.sh                                           # 서비스 상�
 docker compose -f infra/local/compose.yaml down                # 끄기. -v를 붙이면 데이터도 지운다
 ```
 
-**지금 되는 것:** 모든 서비스가 켜지고 상태 확인에 답한다. `auth`, `analysis`, `market-data`, `trend-data`, `insight`는 기능이 없는 뼈대다. 로그인은 3-A에서 만들므로 `web`에서 로그인할 수 없고, 옛 화면의 저장 기능도 동작하지 않는다.
+**지금 되는 것:** <http://localhost:3000>에서 가입하고 로그인할 수 있다. Google, 카카오, 네이버는 개발용 가짜 화면이다. `analysis`, `market-data`, `trend-data`, `insight`는 기능이 없는 뼈대라, 로그인한 뒤의 분석 요청과 옛 화면의 저장은 동작하지 않는다.
+
+실제 소셜 로그인을 확인하려면 `.env`에 앱 키를 적고 `compose.real-social.yaml`을 함께 쓴다. 등록할 주소는 [로그인 길라잡이](../../docs/LOGIN_GUIDE.md) 8절에 있다.
+
+```bash
+docker compose -f infra/local/compose.yaml -f infra/local/compose.real-social.yaml up --build --wait
+```
 
 | 주소                     | 무엇                                                              |
 | ------------------------ | ----------------------------------------------------------------- |
 | <http://localhost:3000>  | `web`                                                             |
 | <http://localhost:8080>  | `api-gateway`                                                     |
 | <http://localhost:8081>  | `auth`                                                            |
+| <http://localhost:8090>  | 가짜 소셜 로그인                                                  |
 | <http://localhost:15672> | RabbitMQ 관리 화면. 계정 `stock-insight`, 비밀번호 `local-only`   |
 | `localhost:15432`        | PostgreSQL. DB와 계정 이름은 서비스 이름과 같다(`-`는 `_`로 바꿈) |
 | `localhost:16379`        | Redis                                                             |

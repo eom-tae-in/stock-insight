@@ -8,6 +8,7 @@ import { OidcError, oidcConfig } from './config'
 export const sessionSchema = tokenSchema
   .unwrap()
   .extend({
+    displayName: z.string(),
     csrf: z.string(),
     expiresAt: z.number(),
   })
@@ -17,11 +18,13 @@ export const sessionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 export const randomSecret = () => randomBytes(32).toString('base64url')
 
 export async function createSession(
-  tokens: AuthTokens
+  tokens: AuthTokens,
+  displayName: string
 ): Promise<{ readonly id: string; readonly session: WebSession }> {
   const id = randomSecret()
   const session = sessionSchema.parse({
     ...tokens,
+    displayName,
     csrf: randomSecret(),
     expiresAt: Date.now() + 28800000,
   })

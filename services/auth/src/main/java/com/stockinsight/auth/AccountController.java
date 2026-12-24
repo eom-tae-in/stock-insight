@@ -1,0 +1,36 @@
+package com.stockinsight.auth;
+
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
+import tools.jackson.databind.annotation.JsonNaming;
+
+@RestController
+class AccountController {
+    private final AccountService accounts;
+
+    AccountController(AccountService accounts) {
+        this.accounts = accounts;
+    }
+
+    @JsonNaming(SnakeCaseStrategy.class)
+    record AccountResponse(UUID userId, String provider, String email, Instant createdAt) {}
+
+    @GetMapping("/api/v1/account")
+    ResponseEntity<?> account(@AuthenticationPrincipal Jwt token) {
+        // 토큰이 살아 있어도 계정이 지워졌으면 로그인하지 않은 것과 같다.
+        return accounts.find(UUID.fromString(token.getSubject()))
+                .<ResponseEntity<?>>map(account -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.noStore())
+                        .body(new AccountResponse(
+                                account.id(), account.provider(), account.email(), account.createdAt())))
+                .orElseGet(() -> Problem.response(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
+    }
+}

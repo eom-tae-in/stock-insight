@@ -19,6 +19,9 @@ x-flyway: &flyway
   FLYWAY_VALIDATE_MIGRATION_NAMING: 'true'
   FLYWAY_CLEAN_DISABLED: 'true'
 
+# 서비스끼리 쓰는 비밀값. 이 컴퓨터에서만 쓴다.
+x-web-client-secret: &web-client-secret ${AUTH_WEB_CLIENT_SECRET:-local-web}
+
 services:
   postgres:
     image: postgres:18.7-alpine
@@ -68,6 +71,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # 가짜 Google, 카카오, 네이버. 실제 로그인으로 바꾸려면 compose.real-social.yaml을 함께 쓴다.
+  fake-social:
+    image: node:24-slim
+    command: [node, /app/server.mjs]
+    init: true
+    user: node
+    volumes:
+      - ../../e2e/fake-social:/app:ro
+    ports:
+      - 127.0.0.1:8090:8080
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   auth:
     image: stock-insight/auth:local
     build: ../../services/auth
@@ -75,10 +98,38 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/auth
       DB_USERNAME: auth
       DB_PASSWORD: ${AUTH_DB_PASSWORD:-local-auth}
+      AUTH_ISSUER: http://localhost:8081
+      AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
+      AUTH_ALLOW_TEMPORARY_SIGNING_KEY: 'true'
+      AUTH_ACCESS_TOKEN_TTL: ${AUTH_ACCESS_TOKEN_TTL:-10m}
+      AUTH_WEB_CLIENT_SECRET: *web-client-secret
+      AUTH_WEB_REDIRECT_URI: http://localhost:3000/api/auth/oidc/callback
+      AUTH_WEB_HOME_URI: http://localhost:3000/
+      AUTH_ANALYSIS_CLIENT_SECRET: local-analysis
+      AUTH_MARKET_DATA_CLIENT_SECRET: local-market-data
+      AUTH_TREND_DATA_CLIENT_SECRET: local-trend-data
+      AUTH_INSIGHT_CLIENT_SECRET: local-insight
+      GOOGLE_CLIENT_ID: fake
+      GOOGLE_CLIENT_SECRET: fake
+      KAKAO_CLIENT_ID: fake
+      KAKAO_CLIENT_SECRET: fake
+      NAVER_CLIENT_ID: fake
+      NAVER_CLIENT_SECRET: fake
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATIONURI: http://localhost:8090/google/authorize
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKENURI: http://fake-social:8080/google/token
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_JWKSETURI: http://fake-social:8080/google/jwks
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_AUTHORIZATIONURI: http://localhost:8090/kakao/authorize
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_TOKENURI: http://fake-social:8080/kakao/token
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KAKAO_JWKSETURI: http://fake-social:8080/kakao/jwks
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_AUTHORIZATIONURI: http://localhost:8090/naver/authorize
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_TOKENURI: http://fake-social:8080/naver/token
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_NAVER_USERINFOURI: http://fake-social:8080/naver/me
     ports:
       - 127.0.0.1:8081:8080
     depends_on:
       postgres:
+        condition: service_healthy
+      fake-social:
         condition: service_healthy
     healthcheck: *java-health
 
@@ -172,10 +223,18 @@ services:
     environment:
       OIDC_ISSUER: http://localhost:8081
       OIDC_JWKS_URI: http://auth:8080/oauth2/jwks
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth:8080
+      ANALYSIS_URL: http://analysis:8080
+      MARKET_DATA_URL: http://market-data:8080
+      TREND_DATA_URL: http://trend-data:8080
+      INSIGHT_URL: http://insight:8080
     ports:
       - 127.0.0.1:8080:8080
     depends_on:
       auth:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck: *java-health
 
@@ -188,7 +247,9 @@ services:
       WEB_SESSION_REDIS_URL: redis://redis:6379
       WEB_SESSION_ENCRYPTION_KEY: ${WEB_SESSION_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       OIDC_ISSUER: http://localhost:8081
-      OIDC_CLIENT_ID: stock-insight-web
+      OIDC_INTERNAL_URL: http://auth:8080 # 컨테이너 안에서는 localhost로 auth에 닿지 않는다
+      OIDC_CLIENT_ID: web
+      OIDC_CLIENT_SECRET: *web-client-secret
       OIDC_ALLOW_LOCAL_HTTP: 'true'
     ports:
       - 127.0.0.1:3000:3000

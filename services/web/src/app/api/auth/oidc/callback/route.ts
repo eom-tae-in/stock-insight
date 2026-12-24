@@ -10,6 +10,7 @@ import {
 import { authStore, unseal } from '@/server/oidc/store'
 import { exchangeCode, flowSchema } from '@/server/oidc/provider'
 import { createSession, sessionIdSchema } from '@/server/oidc/session'
+import { accountName } from '@/server/account'
 
 export async function GET(request: NextRequest) {
   if (!isOidcMode())
@@ -20,11 +21,16 @@ export async function GET(request: NextRequest) {
     if (!id || !sessionIdSchema.safeParse(id).success) return failed(origin)
     const raw = await (await authStore()).take(`flow:${id}`)
     if (!raw) return failed(origin)
+    if (request.nextUrl.searchParams.get('error') === 'access_denied')
+      return failed(origin, 'cancelled')
     const flow = unseal(raw, flowSchema)
     const callback = new URL('/api/auth/oidc/callback', origin)
     callback.search = request.nextUrl.search
     const tokens = await exchangeCode(callback, flow)
-    const created = await createSession(tokens)
+    const created = await createSession(
+      tokens,
+      await accountName(tokens.accessToken)
+    )
     const response = NextResponse.redirect(
       new URL(safeOidcNext(flow.next), origin)
     )
@@ -44,9 +50,9 @@ export async function GET(request: NextRequest) {
   }
 }
 
-function failed(origin: string) {
+function failed(origin: string, reason = 'auth_error') {
   const response = NextResponse.redirect(
-    new URL('/login?error=auth_error', origin)
+    new URL(`/login?error=${reason}`, origin)
   )
   response.cookies.set(loginCookieName(), '', {
     ...authCookieOptions(),

@@ -30,7 +30,9 @@ export async function stop(server: Server): Promise<void> {
 export async function startOidcProvider() {
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const jwk = keys.publicKey.export({ format: 'jwk' })
-  const clientId = 'stock-insight-web'
+  const clientId = 'web'
+  const clientSecret = 'fixture-secret'
+  const revoked: string[] = []
   const codes = new Map<
     string,
     {
@@ -48,10 +50,18 @@ export async function startOidcProvider() {
     Buffer.from(JSON.stringify(value)).toString('base64url')
   function idToken(nonce?: string) {
     const now = Math.floor(Date.now() / 1000)
-    const input = `${encode({ alg: 'RS256', kid: 'fixture-key' })}.${encode({ iss: issuer, aud: clientId, sub: 'fixture-user', preferred_username: '샘플 사용자', iat: now, exp: now + 600, ...(nonce ? { nonce } : {}) })}`
+    const input = `${encode({ alg: 'RS256', kid: 'fixture-key' })}.${encode({ iss: issuer, aud: clientId, sub: 'fixture-user', iat: now, exp: now + 600, ...(nonce ? { nonce } : {}) })}`
     const signature = sign('RSA-SHA256', Buffer.from(input), keys.privateKey)
     if (invalidSignature) signature[0] = (signature[0] ?? 0) ^ 1
     return `${input}.${signature.toString('base64url')}`
+  }
+  // RFC 6749 2.3.1: ID와 비밀값을 각각 URL 인코딩한 다음 Basic으로 묶는다.
+  function authenticated(header = '') {
+    const [id, secret] = Buffer.from(header.replace('Basic ', ''), 'base64')
+      .toString('utf8')
+      .split(':')
+      .map(decodeURIComponent)
+    return id === clientId && secret === clientSecret
   }
   const server = createServer((request, response) => {
     void (async () => {
@@ -68,7 +78,8 @@ export async function startOidcProvider() {
             response_types_supported: ['code'],
             subject_types_supported: ['public'],
             id_token_signing_alg_values_supported: ['RS256'],
-            token_endpoint_auth_methods_supported: ['none'],
+            token_endpoint_auth_methods_supported: ['client_secret_basic'],
+            revocation_endpoint: `${issuer}/revoke`,
             code_challenge_methods_supported: ['S256'],
           })
         )
@@ -97,6 +108,15 @@ export async function startOidcProvider() {
         callback.searchParams.set('code', code)
         callback.searchParams.set('state', parameters.state)
         response.writeHead(302, { Location: callback.href }).end()
+      } else if (
+        request.method === 'POST' &&
+        !authenticated(request.headers.authorization)
+      ) {
+        response.writeHead(401).end(JSON.stringify({ error: 'invalid_client' }))
+      } else if (url.pathname === '/revoke') {
+        const parameters = new URLSearchParams(await body(request))
+        revoked.push(parameters.get('token') ?? '')
+        response.end()
       } else if (url.pathname === '/token') {
         const parameters = new URLSearchParams(await body(request))
         if (parameters.get('grant_type') === 'authorization_code') {
@@ -155,6 +175,8 @@ export async function startOidcProvider() {
   return {
     server,
     issuer,
+    clientSecret,
+    revoked: () => revoked,
     refreshCount: () => refreshCount,
     setWrongNonce: (value: boolean) => {
       wrongNonce = value

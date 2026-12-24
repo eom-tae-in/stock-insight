@@ -17,8 +17,10 @@ export function isOidcMode(): boolean {
 const configSchema = z
   .object({
     issuer: z.url(),
+    // 서버끼리 부를 때 쓰는 auth의 주소. 없으면 issuer로 부른다.
+    issuerInternal: z.url().optional(),
     clientId: z.string().min(1),
-    clientSecret: z.string().min(1).optional(),
+    clientSecret: z.string().min(1),
     origin: z.url(),
     gateway: z.url(),
     redis: z.string().regex(/^rediss?:\/\//),
@@ -30,6 +32,7 @@ const configSchema = z
 export function oidcConfig() {
   const result = configSchema.safeParse({
     issuer: process.env.OIDC_ISSUER,
+    issuerInternal: process.env.OIDC_INTERNAL_URL || undefined,
     clientId: process.env.OIDC_CLIENT_ID,
     clientSecret: process.env.OIDC_CLIENT_SECRET,
     origin: process.env.WEB_ORIGIN,
@@ -68,6 +71,9 @@ export function oidcConfig() {
     throw new OidcError('GATEWAY_URL_INVALID')
   return config
 }
+
+export const socialProviderSchema = z.enum(['google', 'kakao', 'naver'])
+export type SocialProvider = z.infer<typeof socialProviderSchema>
 
 export function safeOidcNext(value: string | null): string {
   if (

@@ -10,6 +10,11 @@ spring:
           issuer-uri: ${OIDC_ISSUER}
           jwk-set-uri: ${OIDC_JWKS_URI}
           audiences: stock-insight-api
+  data:
+    redis:
+      url: ${REDIS_URL}
+      connect-timeout: 1s
+      timeout: 500ms
   cloud:
     gateway:
       server:
@@ -17,6 +22,30 @@ spring:
           httpclient:
             connect-timeout: 3000
             response-timeout: 10s
+          # 적지 않은 주소는 404다. /api/v1/internal/은 서비스끼리만 쓰므로 넣지 않는다.
+          routes:
+            - id: auth
+              uri: ${AUTH_URL}
+              predicates:
+                - Path=/api/v1/account
+            - id: analysis
+              uri: ${ANALYSIS_URL}
+              predicates:
+                - Path=/api/v1/cards/**,/api/v1/usage,/api/v1/collection-requests,/api/v1/discovery-requests,/api/v1/series-views
+            - id: market-data
+              uri: ${MARKET_DATA_URL}
+              predicates:
+                - Path=/api/v1/stocks,/api/v1/price-series
+            - id: trend-data
+              uri: ${TREND_DATA_URL}
+              predicates:
+                - Path=/api/v1/interest-keys,/api/v1/interest-series
+            - id: insight
+              uri: ${INSIGHT_URL}
+              predicates:
+                - Path=/api/v1/relations/**,/api/v1/discoveries/**
+gateway:
+  requests-per-minute: ${REQUESTS_PER_MINUTE:120}
 management:
   endpoints:
     web:

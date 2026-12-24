@@ -2,7 +2,7 @@
 
 - 작성: 2026-12-23. 새 구조의 전체 그림이다. 결정 이유는 [ADR](../adr/README.md)에 있다.
 - 서비스 7개는 저장소 하나의 `services/`에 두고 따로 빌드하고 배포한다. 폴더와 경계 검사는 [ADR-0024](../adr/0024-monorepo.md)에 있다.
-- **아직 만들지 않은 구조다.** 일곱 서비스가 로컬에서 함께 켜지지만 `services/web`에는 옛 앱이 있고, `services/api-gateway`는 토큰만 검사하며, 나머지 다섯 서비스는 상태 확인만 되는 뼈대다. 옛 앱의 설명은 [옛 문서](../legacy/README.md)에 있다.
+- **로그인만 만들었다.** `auth`와 `api-gateway`는 동작하고 `web`의 로그인이 연결됐다([로그인 길라잡이](../LOGIN_GUIDE.md)). `services/web`의 나머지는 옛 앱이고, `analysis`, `market-data`, `trend-data`, `insight`는 상태 확인만 되는 뼈대다. 옛 앱의 설명은 [옛 문서](../legacy/README.md)에 있다.
 
 ## 1. 요청이 지나가는 길
 
@@ -11,7 +11,9 @@ flowchart LR
   U[브라우저] --> CF[Cloudflare]
   CF --> W[web<br/>화면, 세션]
   CF --> AU[auth<br/>소셜 로그인, 토큰]
+  W -- 토큰 받기 --> AU
   W --> G[api-gateway<br/>토큰 검증, 속도 제한]
+  G -- 내 계정 --> AU
   G --> AN[analysis<br/>보관함]
   G --> M[market-data<br/>주가]
   G --> T[trend-data<br/>관심도]

@@ -13,6 +13,7 @@ next-env.d.ts
 
 # 도구가 만드는 파일
 package-lock.json
+services/web/src/server/api/
 
 # 환경 변수
 .env

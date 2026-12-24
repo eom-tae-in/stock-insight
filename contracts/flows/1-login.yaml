@@ -2,7 +2,7 @@ name: 로그인
 summary: 처음 온 사람이 카카오로 가입하고, 토큰을 갱신하고, 로그아웃한다.
 inputs:
   client_id: web
-  redirect_uri: https://stock-insight.example.com/api/auth/callback
+  redirect_uri: https://stock-insight.example.com/api/auth/oidc/callback
   home_uri: https://stock-insight.example.com/
   provider: kakao # 사용자가 누른 버튼
 steps:
@@ -72,7 +72,7 @@ steps:
     expect:
       status: 302
       headers:
-        Location: https://stock-insight.example.com/api/auth/callback?code=ac-93be10&state=st-4f0c7a1e9b2d4c55
+        Location: https://stock-insight.example.com/api/auth/oidc/callback?code=ac-93be10&state=st-4f0c7a1e9b2d4c55
     save: { code: Location?code, returned_state: Location?state }
   - client: web 서버가 돌아온 state가 자기가 만든 것과 같은지 확인한다
     uses: [state, returned_state]
@@ -178,4 +178,4 @@ branches:
         expect:
           status: 302
           headers:
-            Location: https://stock-insight.example.com/api/auth/callback?error=access_denied&state=st-4f0c7a1e9b2d4c55
+            Location: https://stock-insight.example.com/api/auth/oidc/callback?error=access_denied&state=st-4f0c7a1e9b2d4c55
