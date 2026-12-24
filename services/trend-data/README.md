@@ -1,6 +1,6 @@
 # trend-data
 
-네이버와 Google 관심도 수집, 관심도 지표, 공급자 한도 관리를 맡는다. 수집과 조회가 되고, 바뀌면 이벤트로 알린다. **공급원의 문서를 따라 만든 예시 응답으로만 검사했고 실제 응답은 아직 받지 못했다.** 구독 이벤트를 받아 저장된 시계열만 갱신한다. 구독을 보내는 `analysis`가 아직 없어(4-A) 지금은 부탁받은 시계열을 한 번만 받는다.
+네이버와 Google 관심도 수집, 관심도 지표, 공급자 한도 관리를 맡는다. 수집과 조회가 되고, 바뀌면 이벤트로 알린다. **공급원의 문서를 따라 만든 예시 응답으로만 검사했고 실제 응답은 아직 받지 못했다.** 구독 이벤트를 받아 저장된 시계열만 갱신한다.
 
 ## 다른 서비스와의 관계
 
@@ -38,7 +38,7 @@ go test -tags integration ./...   # 빈 PostgreSQL에 Flyway를 적용하고 확
 | `DATABASE_URL`                                               | `postgres://<계정>:<비밀번호>@<주소>:<포트>/trend_data`                                |
 | `OIDC_ISSUER`, `OIDC_JWKS_URI`                               | 토큰을 발급한 곳과 서명 열쇠의 주소                                                    |
 | `RABBITMQ_URL`                                               | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 DB에 쌓인다 |
-| `ANALYSIS_URL`, `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`       | 하루 한 번 구독을 맞출 때 쓴다. `ANALYSIS_URL`이 없으면 맞추지 않는다                  |
+| `ANALYSIS_URL`, `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`       | 켤 때와 하루 한 번 구독을 맞출 때 쓴다. `ANALYSIS_URL`이 없으면 맞추지 않는다          |
 | `NAVER_API_KEY_ID`, `NAVER_API_KEY`                          | NAVER API HUB Application의 Client ID와 Client Secret. 없으면 네이버를 받지 않는다     |
 | `SERPAPI_KEY`                                                | SerpApi의 키. 없으면 Google을 받지 않는다                                              |
 | `NAVER_GENERAL_LIMIT`, `NAVER_DISCOVERY_LIMIT`               | 네이버의 한 달 몫. 기본은 40000, 10000                                                 |

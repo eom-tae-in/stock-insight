@@ -1,6 +1,6 @@
 # market-data
 
-종목 목록과 검색, 주가와 지수 수집, 주가 지표를 맡는다. 수집과 조회가 된다. 미국은 2026-12-24에 실제 Nasdaq Trader 목록과 Yahoo 가격으로 한 번 받아 분할까지 확인했다. **국내는 예시 응답으로만 검사했다.** 가격과 분할이 바뀌면 이벤트로 알리고, 구독 이벤트를 받아 저장된 미국 종목만 날마다 갱신한다. 구독을 보내는 `analysis`가 아직 없어(4-A) 지금은 부탁받은 미국 종목을 한 번만 받는다.
+종목 목록과 검색, 주가와 지수 수집, 주가 지표를 맡는다. 수집과 조회가 된다. 미국은 2026-12-24에 실제 Nasdaq Trader 목록과 Yahoo 가격으로 한 번 받아 분할까지 확인했다. **국내는 예시 응답으로만 검사했다.** 가격과 분할이 바뀌면 이벤트로 알리고, 구독 이벤트를 받아 저장된 미국 종목만 날마다 갱신한다.
 
 ## 다른 서비스와의 관계
 
@@ -39,7 +39,7 @@ go test -tags integration ./...   # 빈 PostgreSQL에 Flyway를 적용하고 확
 | `DATABASE_URL`                                             | `postgres://<계정>:<비밀번호>@<주소>:<포트>/market_data`                               |
 | `OIDC_ISSUER`, `OIDC_JWKS_URI`                             | 토큰을 발급한 곳과 서명 열쇠의 주소                                                    |
 | `RABBITMQ_URL`                                             | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 DB에 쌓인다 |
-| `ANALYSIS_URL`, `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`     | 하루 한 번 구독을 맞출 때 쓴다. `ANALYSIS_URL`이 없으면 맞추지 않는다                  |
+| `ANALYSIS_URL`, `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`     | 켤 때와 하루 한 번 구독을 맞출 때 쓴다. `ANALYSIS_URL`이 없으면 맞추지 않는다          |
 | `FSC_SERVICE_KEY`                                          | 공공데이터포털의 일반 인증키(Decoding). 없으면 국내를 받지 않는다                      |
 | `US_COLLECTION`                                            | `on`이면 미국을 받는다                                                                 |
 | `FSC_BASE_URL`, `YAHOO_BASE_URL`, `NASDAQ_TRADER_BASE_URL` | 가짜 공급원을 쓸 때만 바꾼다                                                           |

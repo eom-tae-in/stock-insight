@@ -137,6 +137,10 @@ paths:
       description: |
         찾기 화면에 다시 들어왔을 때 쓴다. 진행 중이거나 30일 안에 끝난 것이 있으면 하나, 없으면 빈 배열이다.
         찾기는 대상마다 하나이고 누가 시작했는지는 남기지 않는다.
+        `analysis`는 사용자가 하루 횟수를 다 썼을 때 이미 있는 찾기를 돌려주려고 부른다.
+      security:
+        - userToken: []
+        - serviceToken: []
       parameters:
         - name: base_series_key
           in: query

@@ -1,13 +1,23 @@
 # analysis
 
-보관함 카드, 사용자 설정과 한도, 공지를 맡는다. **지금은 켜지고 상태 확인만 되는 뼈대다.** 기능은 로드맵 4-A에서 만든다.
+보관함 카드, 사용자별 한도와 하루 횟수, 구독 알림을 맡는다. 카드 저장과 삭제, 한도, 수집 요청, 구독 알림이 된다. 관계 찾기 요청은 `insight`가 생기는 4-B부터 동작한다. 설정과 공지는 아직 없다(5-A, 5-B).
 
 ## 다른 서비스와의 관계
 
-- 부르는 곳: `web`(`api-gateway`를 거침), 수집 서비스(하루 한 번 구독 비교)
-- 부르는 대상: `market-data`, `trend-data`, `insight`(횟수를 센 뒤 요청을 넘김)
+- 부르는 곳: `web`(`api-gateway`를 거침), `market-data`와 `trend-data`(하루 한 번 구독 비교)
+- 부르는 대상: `market-data`, `trend-data`, `insight`(키 확인, 횟수를 센 뒤 요청을 넘김), `auth`(서명 열쇠, 서비스 토큰), RabbitMQ
 - 보내는 이벤트: `subscription.changed`, `series.viewed`
-- 참고: 옛 `analysis-service`의 outbox와 중복 방지 코드는 커밋 `2af5be3`에 남아 있다. 관심도 수집 작업 전용이라 옮기지 않았다.
+
+사용자 번호는 어디에도 보내지 않는다.
+
+## 카드가 저장되는 길
+
+1. `CardController`가 요청의 모양을 보고, `TrendData`와 `MarketData`로 키가 있는지 확인하고 종목 이름을 받는다.
+2. `CardStore`가 그 사용자를 잠그고 같은 카드와 한도(`SavedLimits`)를 확인한 뒤, 카드와 이벤트(`Outbox`)를 한 트랜잭션에 저장한다.
+3. `OutboxRelay`가 1초마다 이벤트를 보내고, RabbitMQ가 받았다고 답하면 보냈다고 적는다. 7일 뒤 지운다.
+4. `SubscriptionController`가 수집 서비스에 지금의 구독을 알려 준다. 놓친 이벤트는 이것으로 맞춘다.
+
+새 시계열 수집과 관계 찾기는 `RequestController`가 받아 하루 횟수(`DailyUsage`)를 쓰고 넘긴다. 새로 시작하지 않았거나 실패하면 되돌린다. 규칙과 이유는 [ADR-0010](../../docs/adr/0010-limits-and-budgets.md)과 [ADR-0029](../../docs/adr/0029-collection-details.md)에 있다.
 
 ## 실행과 검사
 
@@ -15,13 +25,19 @@ Java 21이 필요하다.
 
 ```bash
 ./gradlew --no-daemon build             # 컴파일, 단위 검사
-./gradlew --no-daemon integrationTest   # 빈 PostgreSQL에 Flyway를 적용하고 띄워 확인. Docker 필요
+./gradlew --no-daemon integrationTest   # PostgreSQL과 RabbitMQ를 띄우고 확인. Docker 필요
 ```
 
-| 환경 변수                    | 내용                                       |
-| ---------------------------- | ------------------------------------------ |
-| `DB_URL`                     | `jdbc:postgresql://<주소>:<포트>/analysis` |
-| `DB_USERNAME`, `DB_PASSWORD` | 이 서비스의 DB 계정                        |
+| 환경 변수                                                                                                                            | 내용                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `DB_URL`                                                                                                                             | `jdbc:postgresql://<주소>:<포트>/analysis`                                             |
+| `DB_USERNAME`, `DB_PASSWORD`                                                                                                         | 이 서비스의 DB 계정                                                                    |
+| `RABBITMQ_URL`                                                                                                                       | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 DB에 쌓인다 |
+| `OIDC_ISSUER`, `OIDC_JWKS_URI`                                                                                                       | 토큰을 발급한 곳과 서명 열쇠의 주소                                                    |
+| `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`                                                                                               | 다른 서비스를 부를 토큰을 받는 주소와 비밀값                                           |
+| `MARKET_DATA_URL`, `TREND_DATA_URL`, `INSIGHT_URL`                                                                                   | 부르는 서비스의 주소                                                                   |
+| `SAVED_KR_STOCKS_LIMIT`, `SAVED_US_STOCKS_LIMIT`, `SAVED_NAVER_KEYWORDS_LIMIT`, `SAVED_GOOGLE_KEYWORDS_LIMIT`                        | 사용자별 저장 한도. 기본은 100, 30, 100, 3                                             |
+| `DAILY_COLLECTIONS_LIMIT`, `DAILY_KEYWORD_DISCOVERIES_LIMIT`, `DAILY_KR_STOCK_DISCOVERIES_LIMIT`, `DAILY_US_STOCK_DISCOVERIES_LIMIT` | 사용자별 하루 횟수. 기본은 10, 3, 10, 1                                                |
 
 - 상태 확인: `/actuator/health/liveness`(살아 있음), `/actuator/health/readiness`(DB까지 준비됨)
 - DB 변경 파일은 `src/main/resources/db/migration/`에 둔다. 켜질 때 Flyway가 적용한다.
@@ -30,6 +46,6 @@ Java 21이 필요하다.
 
 ## 기술
 
-Java 21, Spring Boot, JPA. 고른 이유는 [ADR-0001](../../docs/adr/0001-services-and-languages.md)에 있다.
+Java 21, Spring Boot, JPA, Spring AMQP. 고른 이유는 [ADR-0001](../../docs/adr/0001-services-and-languages.md)에 있다.
 
 작업 규칙은 [AGENTS.md](./AGENTS.md), API와 이벤트의 모양은 [`contracts/analysis/`](../../contracts/analysis/)에 있다.

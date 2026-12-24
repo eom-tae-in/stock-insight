@@ -15,6 +15,50 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  rabbitmq:
+    addresses: ${RABBITMQ_URL}
+    connection-timeout: 5s
+    requested-heartbeat: 10s
+    publisher-confirm-type: simple
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER}
+          jwk-set-uri: ${OIDC_JWKS_URI}
+          audiences: stock-insight-api
+      client:
+        registration:
+          internal:
+            provider: auth
+            client-id: analysis
+            client-secret: ${OIDC_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            scope: internal
+        provider:
+          auth:
+            token-uri: ${OIDC_TOKEN_URI}
+analysis:
+  services:
+    market-data: ${MARKET_DATA_URL}
+    trend-data: ${TREND_DATA_URL}
+    insight: ${INSIGHT_URL}
+    # 토큰, 관심도, 종목을 차례로 불러도 api-gateway가 기다리는 10초 안에 끝나야 한다.
+    connect-timeout: 1s
+    read-timeout: 2s
+  # 사용자 한 명의 한도(ADR-0010)
+  saved:
+    kr-stocks: ${SAVED_KR_STOCKS_LIMIT:100}
+    us-stocks: ${SAVED_US_STOCKS_LIMIT:30}
+    naver-keywords: ${SAVED_NAVER_KEYWORDS_LIMIT:100}
+    google-keywords: ${SAVED_GOOGLE_KEYWORDS_LIMIT:3}
+  daily:
+    collections: ${DAILY_COLLECTIONS_LIMIT:10}
+    keyword-discoveries: ${DAILY_KEYWORD_DISCOVERIES_LIMIT:3}
+    kr-stock-discoveries: ${DAILY_KR_STOCK_DISCOVERIES_LIMIT:10}
+    us-stock-discoveries: ${DAILY_US_STOCK_DISCOVERIES_LIMIT:1}
 management:
   endpoints:
     web:
@@ -25,6 +69,7 @@ management:
       probes:
         enabled: true
       group:
+        # RabbitMQ가 멈춰도 카드는 저장된다. 이벤트는 outbox에 남는다.
         readiness:
           include: readinessState,db
 logging:

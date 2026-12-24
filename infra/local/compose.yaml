@@ -140,6 +140,14 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/analysis
       DB_USERNAME: analysis
       DB_PASSWORD: ${ANALYSIS_DB_PASSWORD:-local-analysis}
+      RABBITMQ_URL: amqp://stock-insight:${RABBITMQ_PASSWORD:-local-only}@rabbitmq:5672
+      OIDC_ISSUER: http://localhost:8081
+      OIDC_JWKS_URI: http://auth:8080/oauth2/jwks
+      OIDC_TOKEN_URI: http://auth:8080/oauth2/token
+      OIDC_CLIENT_SECRET: local-analysis
+      MARKET_DATA_URL: http://market-data:8080
+      TREND_DATA_URL: http://trend-data:8080
+      INSIGHT_URL: http://insight:8080
     depends_on:
       postgres:
         condition: service_healthy
@@ -167,6 +175,10 @@ services:
       OIDC_ISSUER: http://localhost:8081
       OIDC_JWKS_URI: http://auth:8080/oauth2/jwks
       RABBITMQ_URL: amqp://stock-insight:${RABBITMQ_PASSWORD:-local-only}@rabbitmq:5672
+      # 하루 한 번, 그리고 켤 때 구독을 analysis와 맞춘다.
+      ANALYSIS_URL: http://analysis:8080
+      OIDC_TOKEN_URI: http://auth:8080/oauth2/token
+      OIDC_CLIENT_SECRET: local-market-data
       # 실제 공급원은 .env에 적었을 때만 부른다.
       FSC_SERVICE_KEY: ${FSC_SERVICE_KEY:-}
       US_COLLECTION: ${US_COLLECTION:-}
@@ -199,6 +211,10 @@ services:
       OIDC_ISSUER: http://localhost:8081
       OIDC_JWKS_URI: http://auth:8080/oauth2/jwks
       RABBITMQ_URL: amqp://stock-insight:${RABBITMQ_PASSWORD:-local-only}@rabbitmq:5672
+      # 하루 한 번, 그리고 켤 때 구독을 analysis와 맞춘다.
+      ANALYSIS_URL: http://analysis:8080
+      OIDC_TOKEN_URI: http://auth:8080/oauth2/token
+      OIDC_CLIENT_SECRET: local-trend-data
       # 실제 공급원은 .env에 적었을 때만 부른다.
       NAVER_API_KEY_ID: ${NAVER_API_KEY_ID:-}
       NAVER_API_KEY: ${NAVER_API_KEY:-}
