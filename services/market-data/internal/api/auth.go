@@ -16,6 +16,8 @@ const (
 	// 사용자 토큰과 서비스 토큰은 scope로 구분한다(ADR-0023, ADR-0026).
 	scopeUser     = "openid"
 	scopeInternal = "internal"
+	// 토큰의 scope가 아니라 사용자 토큰의 admin 표시로 확인한다.
+	scopeAdmin = "admin"
 )
 
 // Auth는 auth 서비스가 발급한 access 토큰을 확인한다.
@@ -58,9 +60,13 @@ func (a *Auth) check(r *http.Request, scopes []string) error {
 	}
 	var claims struct {
 		Scope []string `json:"scope"`
+		Admin bool     `json:"admin"`
 	}
 	if err := token.Claims(&claims); err != nil {
 		return denied
+	}
+	if claims.Admin && slices.Contains(claims.Scope, scopeUser) && slices.Contains(scopes, scopeAdmin) {
+		return nil
 	}
 	if slices.ContainsFunc(claims.Scope, func(scope string) bool { return slices.Contains(scopes, scope) }) {
 		return nil

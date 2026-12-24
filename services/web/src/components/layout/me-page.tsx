@@ -8,6 +8,7 @@ import { Avatar, LOGOUT_FORM } from './app-shell'
 import { PageTitle } from './page-title'
 
 const LINKS = [
+  { href: '/notices', label: '공지' },
   { href: '/settings', label: '설정' },
   { href: '/terms', label: '이용약관' },
   { href: '/privacy', label: '개인정보처리방침' },
@@ -15,6 +16,9 @@ const LINKS = [
 
 export function MePage({ name }: { readonly name: string }) {
   const { data } = useAccount()
+  const links = data?.admin
+    ? [{ href: '/admin', label: '관리자' }, ...LINKS]
+    : LINKS
   return (
     <div className="mx-auto flex max-w-[560px] flex-col gap-4">
       <PageTitle text="내 정보" />
@@ -34,7 +38,7 @@ export function MePage({ name }: { readonly name: string }) {
         aria-label="내 정보"
         className="bg-card divide-border-subtle divide-y rounded-lg border"
       >
-        {LINKS.map(({ href, label }) => (
+        {links.map(({ href, label }) => (
           <Link
             key={href}
             href={href}

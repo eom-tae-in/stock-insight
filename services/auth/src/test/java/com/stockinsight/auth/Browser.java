@@ -44,6 +44,10 @@ final class Browser {
         return send(request(path).header("Authorization", "Bearer " + token).GET());
     }
 
+    HttpResponse<String> putWithToken(String path, String token) {
+        return send(request(path).header("Authorization", "Bearer " + token).PUT(HttpRequest.BodyPublishers.noBody()));
+    }
+
     HttpResponse<String> deleteWithToken(String path, String token) {
         return send(request(path).header("Authorization", "Bearer " + token).DELETE());
     }

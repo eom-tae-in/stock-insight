@@ -240,12 +240,12 @@ func saveUSCalendar(ctx context.Context, tx pgx.Tx, bars []market.Bar, now time.
 }
 
 // Fail은 실패를 적고 다시 시도할 때를 정한다. 처음 받는 것이 giveUp이면 FAILED로 멈춘다.
-func (s *Store) Fail(ctx context.Context, task *Task, reason error, next time.Time, giveUp bool) error {
+func (s *Store) Fail(ctx context.Context, task *Task, reason error, now, next time.Time, giveUp bool) error {
 	_, err := s.DB.Exec(ctx, `
 		UPDATE collections
-		SET attempts = attempts + 1, last_error = $2, next_attempt_at = $3,
+		SET attempts = attempts + 1, last_error = $2, next_attempt_at = $3, last_failed_at = $5,
 		    state = CASE WHEN state = 'READY' THEN 'READY' WHEN $4 THEN 'FAILED' ELSE 'QUEUED' END
-		WHERE instrument_id = $1`, task.InstrumentID, reason.Error(), next, giveUp)
+		WHERE instrument_id = $1`, task.InstrumentID, reason.Error(), next, giveUp, now)
 	return err
 }
 

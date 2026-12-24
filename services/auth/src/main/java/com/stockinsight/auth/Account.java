@@ -18,6 +18,8 @@ class Account {
     private String termsVersion;
     private Instant termsAgreedAt;
     private Instant createdAt;
+    private boolean admin;
+    private Instant suspendedAt;
 
     protected Account() {}
 
@@ -35,6 +37,14 @@ class Account {
 
     Instant createdAt() {
         return createdAt;
+    }
+
+    boolean admin() {
+        return admin;
+    }
+
+    boolean suspended() {
+        return suspendedAt != null;
     }
 
     void updateEmail(String latest) {

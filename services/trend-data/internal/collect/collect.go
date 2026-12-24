@@ -297,7 +297,7 @@ func (c *Collector) fail(ctx context.Context, provider string, task *store.Task,
 		if errors.Is(reason, interest.ErrInvalid) {
 			wait = 24 * time.Hour
 		}
-		return errors.Join(c.Store.Fail(ctx, task, reason, now.Add(wait), true), c.Store.NoteSuccess(ctx, provider))
+		return errors.Join(c.Store.Fail(ctx, task, reason, now, now.Add(wait), true), c.Store.NoteSuccess(ctx, provider))
 	}
 	// 저장이 실패한 것도 여기로 온다. 바로 다시 받으면 한도만 쓰므로 똑같이 쉰다.
 	resting, err := c.noteFailure(ctx, provider, reason)
@@ -308,7 +308,7 @@ func (c *Collector) fail(ctx context.Context, provider string, task *store.Task,
 		next = now // 사용자가 다시 부탁하면 바로 받는다
 	}
 	slog.Warn("series failed", "series", task.SeriesKey, "attempts", task.Attempts+1, "error", reason)
-	return errors.Join(err, c.Store.Fail(ctx, task, reason, next, giveUp))
+	return errors.Join(err, c.Store.Fail(ctx, task, reason, now, next, giveUp))
 }
 
 func (c *Collector) noteFailure(ctx context.Context, provider string, reason error) (resting bool, err error) {
@@ -433,4 +433,78 @@ func retryAfter(attempts int) time.Duration {
 		wait *= 5
 	}
 	return min(wait, 2*time.Hour)
+}
+
+// Status는 관리자 화면에 보여 줄 공급원의 상태다.
+type Status struct {
+	Source       string
+	State        string
+	DataThrough  *time.Time
+	BlockedUntil *time.Time
+	Count        int
+	Failed       int
+	Budget       store.Budget
+}
+
+const (
+	StateOff     = "OFF" // 설정하지 않아 부르지 않는다
+	StateBlocked = "BLOCKED"
+	StateLate    = "LATE" // 와야 할 날의 값이 하루 넘게 오지 않았다
+	StateOK      = "OK"
+)
+
+// Statuses는 네이버와 Google의 상태다.
+func (c *Collector) Statuses(ctx context.Context) ([]Status, error) {
+	now := c.Now()
+	dayAgo := now.AddDate(0, 0, -1)
+	sources := []struct {
+		name   string
+		on     bool
+		latest time.Time // 하루 전에 이미 받을 수 있던 마지막 날
+	}{
+		{interest.Naver, c.Naver != nil, interest.DateIn(dayAgo, interest.Seoul).AddDate(0, 0, -1)},
+		{interest.Google, c.Google != nil, LatestGoogleDay(dayAgo)},
+	}
+	statuses := []Status{}
+	for _, source := range sources {
+		total, err := c.Store.Totals(ctx, source.name, now)
+		if err != nil {
+			return nil, err
+		}
+		budget, err := c.Store.Budget(ctx, source.name, now)
+		if err != nil {
+			return nil, err
+		}
+		until, err := c.Store.BlockedUntil(ctx, source.name)
+		if err != nil {
+			return nil, err
+		}
+		status := Status{
+			Source: source.name, State: StateOK, DataThrough: total.Through, Count: total.Count, Failed: total.Failed, Budget: budget,
+		}
+		switch {
+		case !source.on:
+			status.State = StateOff
+		case now.Before(until):
+			status.State, status.BlockedUntil = StateBlocked, &until
+		case total.Overdue != nil && !total.Overdue.After(source.latest):
+			status.State = StateLate
+		}
+		statuses = append(statuses, status)
+	}
+	return statuses, nil
+}
+
+// Recollect는 관리자가 누른 다시 받기다. keys가 비어 있으면 그 공급원의 실패를 모두 다시 받고 쉬는 것도 끝낸다.
+func (c *Collector) Recollect(ctx context.Context, provider string, keys []string) (requeued int, err error) {
+	if len(keys) == 0 {
+		if err := c.Store.NoteSuccess(ctx, provider); err != nil {
+			return 0, err
+		}
+	}
+	if requeued, err = c.Store.Retry(ctx, provider, keys, c.Now()); err != nil {
+		return 0, err
+	}
+	c.Wake()
+	return requeued, nil
 }

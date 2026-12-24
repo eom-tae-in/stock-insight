@@ -18,8 +18,9 @@ export async function GET(request: NextRequest) {
     if (!id || !sessionIdSchema.safeParse(id).success) return failed(origin)
     const raw = await (await authStore()).take(`flow:${id}`)
     if (!raw) return failed(origin)
-    if (request.nextUrl.searchParams.get('error') === 'access_denied')
-      return failed(origin, 'cancelled')
+    const denied = request.nextUrl.searchParams.get('error')
+    if (denied === 'access_denied') return failed(origin, 'cancelled')
+    if (denied === 'account_suspended') return failed(origin, 'suspended')
     const flow = unseal(raw, flowSchema)
     const callback = new URL('/api/auth/oidc/callback', origin)
     callback.search = request.nextUrl.search

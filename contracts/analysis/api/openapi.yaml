@@ -20,6 +20,10 @@ tags:
     description: 여러 사용자의 저장을 모은 것
   - name: settings
     description: 사용자의 화면 설정
+  - name: notices
+    description: 공지
+  - name: admin
+    description: 관리자만 부른다
   - name: internal
     description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
 paths:
@@ -398,6 +402,186 @@ paths:
           $ref: '#/components/responses/Problem'
         '429':
           $ref: '#/components/responses/Problem'
+  /api/v1/notices:
+    get:
+      operationId: listNotices
+      tags: [notices]
+      summary: 지난 공지 목록
+      responses:
+        '200':
+          description: 새것부터 100개까지. 없으면 빈 배열
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notices'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/notices/banner:
+    get:
+      operationId: getNoticeBanner
+      tags: [notices]
+      summary: 지금 띄울 배너
+      responses:
+        '200':
+          description: 띄울 것이 없거나 이 사람이 닫았으면 `notice`가 없다
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notice:
+                    $ref: '#/components/schemas/Notice'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/notices/{notice_id}/dismissal:
+    parameters:
+      - name: notice_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: dismissNotice
+      tags: [notices]
+      summary: 배너 닫기
+      description: 계정에 저장하므로 다른 기기에서도 다시 뜨지 않는다. 주의(`CAUTION`)는 닫아도 계속 뜬다.
+      responses:
+        '204':
+          description: 닫았거나 이미 닫음
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/notices:
+    post:
+      operationId: createNotice
+      tags: [admin]
+      summary: 공지 쓰기
+      description: 배너로 띄우면 지금 떠 있는 배너는 내려간다.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoticeDraft'
+      responses:
+        '201':
+          description: 바로 공개됨
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '400':
+          $ref: '#/components/responses/AdminProblem'
+        '401':
+          $ref: '#/components/responses/AdminProblem'
+        '403':
+          $ref: '#/components/responses/AdminProblem'
+  /api/v1/admin/notices/{notice_id}:
+    parameters:
+      - name: notice_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateNotice
+      tags: [admin]
+      summary: 공지 고치기
+      description: 배너로 띄우면 지금 떠 있는 배너는 내려간다. 공개한 때는 바뀌지 않는다.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoticeDraft'
+      responses:
+        '200':
+          description: 고침
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '400':
+          $ref: '#/components/responses/AdminProblem'
+        '401':
+          $ref: '#/components/responses/AdminProblem'
+        '403':
+          $ref: '#/components/responses/AdminProblem'
+        '404':
+          $ref: '#/components/responses/AdminProblem'
+    delete:
+      operationId: deleteNotice
+      tags: [admin]
+      summary: 공지 지우기
+      security:
+        - adminToken: []
+      responses:
+        '204':
+          description: 지웠거나 원래 없음
+        '400':
+          $ref: '#/components/responses/AdminProblem'
+        '401':
+          $ref: '#/components/responses/AdminProblem'
+        '403':
+          $ref: '#/components/responses/AdminProblem'
+  /api/v1/admin/card-counts:
+    get:
+      operationId: countCards
+      tags: [admin]
+      summary: 사용자마다 저장한 카드 수
+      security:
+        - adminToken: []
+      parameters:
+        - name: user_ids
+          in: query
+          required: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+      responses:
+        '200':
+          description: 카드가 없는 사용자는 빠진다
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [user_id, cards]
+                      properties:
+                        user_id:
+                          type: string
+                          format: uuid
+                        cards:
+                          type: integer
+                          minimum: 1
+        '400':
+          $ref: '#/components/responses/AdminProblem'
+        '401':
+          $ref: '#/components/responses/AdminProblem'
+        '403':
+          $ref: '#/components/responses/AdminProblem'
   /api/v1/internal/users/{user_id}:
     delete:
       operationId: eraseUser
@@ -534,12 +718,23 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: '`auth`가 발급한 사용자 access 토큰. `sub`가 사용자 번호다'
+    adminToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`admin`이 true인 사용자 access 토큰. 아니면 403이다'
     serviceToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
       description: '`auth`가 `client_credentials`로 발급한 토큰(`scope=internal`)'
   responses:
+    AdminProblem:
+      description: 오류
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/AdminProblem'
     Problem:
       description: 오류
       headers:
@@ -741,6 +936,77 @@ components:
               $ref: '#/components/schemas/DailyQuota'
             us_stock_discoveries:
               $ref: '#/components/schemas/DailyQuota'
+    NoticeLevel:
+      type: string
+      enum: [INFO, CAUTION]
+      description: INFO는 안내, CAUTION은 주의
+    NoticeDraft:
+      type: object
+      required: [level, title, body, banner]
+      properties:
+        level:
+          $ref: '#/components/schemas/NoticeLevel'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: 꾸밈 없는 글. 줄바꿈은 그대로 보여 준다
+        banner:
+          type: boolean
+    Notice:
+      type: object
+      required: [notice_id, level, title, body, banner, published_at]
+      properties:
+        notice_id:
+          type: string
+          format: uuid
+        level:
+          $ref: '#/components/schemas/NoticeLevel'
+        title:
+          type: string
+        body:
+          type: string
+        banner:
+          type: boolean
+          description: 지금 배너로 떠 있는지
+        published_at:
+          type: string
+          format: date-time
+    Notices:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+    AdminProblem:
+      type: object
+      description: 관리자 API의 RFC 9457 오류
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum:
+            [
+              INVALID_REQUEST,
+              UNAUTHENTICATED,
+              FORBIDDEN,
+              NOTICE_NOT_FOUND,
+              INTERNAL_ERROR,
+            ]
     Problem:
       type: object
       description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.

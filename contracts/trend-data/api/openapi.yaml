@@ -15,6 +15,8 @@ security:
 tags:
   - name: interest
     description: 검색 관심도
+  - name: admin
+    description: 관리자만 부른다
   - name: internal
     description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
 paths:
@@ -139,6 +141,69 @@ paths:
           $ref: '#/components/responses/Problem'
         '429':
           $ref: '#/components/responses/Problem'
+  /api/v1/admin/interest/status:
+    get:
+      operationId: getInterestStatus
+      tags: [admin]
+      summary: 공급원의 상태
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: 정한 순서대로
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceStatuses'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/interest/failures:
+    get:
+      operationId: listInterestFailures
+      tags: [admin]
+      summary: 받지 못한 시계열
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: 멈춘 것부터, 최근에 실패한 순서로 200개까지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Failures'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/interest/recollections:
+    post:
+      operationId: recollectInterest
+      tags: [admin]
+      summary: 다시 받기
+      description: '`series_keys`가 있으면 그 가운데 실패한 것만, 없으면 그 공급원의 실패를 모두 다시 받고 막힘도 푼다.'
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Recollection'
+      responses:
+        '202':
+          description: 줄에 넣었음. 받는 것은 뒤에서 한다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Requeued'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
   /api/v1/internal/collections:
     post:
       operationId: startCollection
@@ -247,6 +312,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: '`auth`가 발급한 사용자 access 토큰'
+    adminToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`admin`이 true인 사용자 access 토큰. 아니면 403이다'
     serviceToken:
       type: http
       scheme: bearer
@@ -425,6 +495,125 @@ components:
           type: number
           nullable: true
           description: 전년 대비(%). 일 보기는 늘 null
+    SourceState:
+      type: string
+      enum: [OFF, BLOCKED, LATE, OK]
+      description: OFF 설정하지 않음 · BLOCKED 공급원이 막아 쉬는 중 · LATE 와야 할 날의 값이 하루 넘게 오지 않음 · OK 정상
+    SourceStatuses:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                source,
+                state,
+                data_through,
+                blocked_until,
+                series_count,
+                failed_count,
+                budget,
+              ]
+            properties:
+              source:
+                $ref: '#/components/schemas/Source'
+              state:
+                $ref: '#/components/schemas/SourceState'
+              data_through:
+                type: string
+                format: date
+                nullable: true
+                description: 받은 값의 마지막 날. 받은 적이 없으면 null
+              blocked_until:
+                type: string
+                format: date-time
+                nullable: true
+                description: BLOCKED일 때 다시 부를 때
+              series_count:
+                type: integer
+                minimum: 0
+              failed_count:
+                type: integer
+                minimum: 0
+              budget:
+                type: object
+                required: [used, limit, ends_on]
+                description: 이번 기간에 쓴 요청의 수와 한도
+                properties:
+                  used:
+                    type: integer
+                    minimum: 0
+                  limit:
+                    type: integer
+                    minimum: 0
+                  ends_on:
+                    type: string
+                    format: date
+                    nullable: true
+                    description: 한도가 다시 채워지는 날. 공급원에 아직 묻지 않았으면 null
+    Source:
+      type: string
+      enum: [NAVER, GOOGLE]
+    Failures:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                series_key,
+                name,
+                reason,
+                attempts,
+                last_failed_at,
+                next_attempt_at,
+              ]
+            properties:
+              series_key:
+                $ref: '#/components/schemas/SeriesKey'
+              name:
+                type: string
+              reason:
+                type: string
+              attempts:
+                type: integer
+                minimum: 1
+                description: 이어서 실패한 횟수
+              last_failed_at:
+                type: string
+                format: date-time
+                nullable: true
+              next_attempt_at:
+                type: string
+                format: date-time
+                nullable: true
+                description: 스스로 다시 시도할 때. 멈췄으면 null
+    Recollection:
+      type: object
+      required: [source]
+      properties:
+        source:
+          $ref: '#/components/schemas/Source'
+        series_keys:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SeriesKey'
+    Requeued:
+      type: object
+      required: [requeued]
+      properties:
+        requeued:
+          type: integer
+          minimum: 0
+          description: 줄에 다시 넣은 시계열의 수
     Problem:
       type: object
       description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.

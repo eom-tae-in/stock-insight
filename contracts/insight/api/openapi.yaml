@@ -16,6 +16,8 @@ tags:
     description: 한 쌍의 관계
   - name: discoveries
     description: 관계 높은 키워드/종목 찾기
+  - name: admin
+    description: 관리자만 부른다
   - name: internal
     description: 서비스끼리만 부른다. api-gateway는 이 주소를 밖에 열지 않는다
 paths:
@@ -278,6 +280,24 @@ paths:
           $ref: '#/components/responses/Problem'
         '429':
           $ref: '#/components/responses/Problem'
+  /api/v1/admin/discoveries/budget:
+    get:
+      operationId: getDiscoveryBudget
+      tags: [admin]
+      summary: 이번 달 후보 추천에 쓴 돈
+      security:
+        - adminToken: []
+      responses:
+        '200':
+          description: 이번 달(UTC). 한 달 한도와 같은 기준이다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscoveryBudget'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
   /api/v1/internal/discoveries:
     post:
       operationId: startDiscovery
@@ -332,6 +352,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: '`auth`가 발급한 사용자 access 토큰'
+    adminToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: '`admin`이 true인 사용자 access 토큰. 아니면 403이다'
     serviceToken:
       type: http
       scheme: bearer
@@ -643,6 +668,20 @@ components:
         average_trading_value:
           type: number
           nullable: true
+    DiscoveryBudget:
+      type: object
+      required: [month, used_usd, limit_usd]
+      properties:
+        month:
+          type: string
+          format: date
+          description: 이번 달의 첫날
+        used_usd:
+          type: number
+          minimum: 0
+        limit_usd:
+          type: number
+          minimum: 0
     Problem:
       type: object
       description: RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다.

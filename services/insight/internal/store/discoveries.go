@@ -297,6 +297,12 @@ func (s *Store) Spend(ctx context.Context, month time.Time, cost, budget int64) 
 	return tag.RowsAffected() > 0, err
 }
 
+// Spent는 그 달에 쓴 돈(나노달러)이다.
+func (s *Store) Spent(ctx context.Context, month time.Time) (used int64, err error) {
+	err = s.DB.QueryRow(ctx, "SELECT coalesce(max(nano_dollars), 0) FROM llm_spending WHERE month = $1", month).Scan(&used)
+	return used, err
+}
+
 // GiveBack은 미리 적은 것 가운데 쓰지 않은 돈을 돌려놓는다.
 func (s *Store) GiveBack(ctx context.Context, month time.Time, unused int64) error {
 	_, err := s.DB.Exec(ctx, "UPDATE llm_spending SET nano_dollars = nano_dollars - $2 WHERE month = $1", month, unused)

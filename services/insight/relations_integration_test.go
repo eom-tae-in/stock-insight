@@ -87,13 +87,25 @@ func newClient(t *testing.T, db *pgxpool.Pool) *client {
 	return c
 }
 
+// admin은 관리자 토큰이다.
+func (c *client) admin() string {
+	return c.signed(map[string]any{
+		"iss": issuer, "aud": "stock-insight-api", "sub": "1", "scope": []string{"openid"}, "admin": true,
+		"exp": time.Now().Add(time.Minute).Unix(),
+	})
+}
+
 func (c *client) token(scope, tokenIssuer, audience string, expires time.Time) string {
+	return c.signed(map[string]any{
+		"iss": tokenIssuer, "aud": audience, "sub": "1", "scope": []string{scope}, "exp": expires.Unix(),
+	})
+}
+
+func (c *client) signed(claims map[string]any) string {
 	c.t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: c.key}, (&jose.SignerOptions{}).WithHeader("kid", "1"))
 	must(c.t, err)
-	token, err := jwt.Signed(signer).Claims(map[string]any{
-		"iss": tokenIssuer, "aud": audience, "sub": "1", "scope": []string{scope}, "exp": expires.Unix(),
-	}).Serialize()
+	token, err := jwt.Signed(signer).Claims(claims).Serialize()
 	must(c.t, err)
 	return token
 }

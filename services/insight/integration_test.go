@@ -24,6 +24,7 @@ import (
 func TestIntegration(t *testing.T) {
 	template := startDatabase(t)
 	tests := map[string]func(*testing.T, *pgxpool.Pool){
+		"관리자 예산":        testAdminBudget,
 		"준비 확인":         testReadiness,
 		"관계 판정":         testLookup,
 		"받는 중인 시계열":     testWaiting,

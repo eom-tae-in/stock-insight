@@ -8,15 +8,17 @@ import {
   Hash,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Moon,
   Search,
   Settings,
+  ShieldCheck,
   Sun,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useCards } from '@/lib/api/queries'
+import { useAccount, useCards } from '@/lib/api/queries'
 import { cn } from '@/lib/utils'
 import { SearchDialog } from '@/components/search/search-dialog'
 import { Button } from '@/components/ui/button'
@@ -26,6 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { NoticeBanner } from '@/components/notices/notice-banner'
 import { Brand } from './brand'
 import { MobileTitle, TitleProvider, TopbarTitle } from './page-title'
 
@@ -63,6 +66,7 @@ export function AppShell({
               <ThemeToggle />
             </div>
           </header>
+          <NoticeBanner />
           <main
             id="main"
             tabIndex={-1}
@@ -86,6 +90,7 @@ const isCurrent = (path: string, href: string) =>
 function Sidebar({ name }: { readonly name: string }) {
   const keywords = useCards('KEYWORDS')
   const stocks = useCards('STOCKS')
+  const account = useAccount()
   return (
     <aside className="bg-sidebar border-border-subtle sticky top-0 flex h-dvh w-60 shrink-0 flex-col border-r px-4 py-[22px] max-md:hidden">
       <div className="px-2">
@@ -107,6 +112,10 @@ function Sidebar({ name }: { readonly name: string }) {
         />
       </nav>
       <nav aria-label="보조 메뉴" className="mt-auto flex flex-col gap-0.5">
+        {account.data?.admin && (
+          <NavItem href="/admin" icon={ShieldCheck} label="관리자" />
+        )}
+        <NavItem href="/notices" icon={Megaphone} label="공지" />
         <NavItem href="/settings" icon={Settings} label="설정" />
       </nav>
       <div className="mt-4 flex items-center gap-2.5 px-2">

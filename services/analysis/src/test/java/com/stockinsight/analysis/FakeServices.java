@@ -102,6 +102,10 @@ final class FakeServices {
         return sign(claims -> claims.subject(userId.toString()).claim("scope", List.of("openid")), key);
     }
 
+    String adminToken(UUID userId) {
+        return sign(claims -> claims.subject(userId.toString()).claim("scope", List.of("openid")).claim("admin", true), key);
+    }
+
     String serviceToken(String service) {
         return sign(claims -> claims.subject(service).claim("scope", List.of("internal")), key);
     }

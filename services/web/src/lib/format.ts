@@ -37,6 +37,33 @@ export const shortDate = (date: string) => date.slice(5).replace('-', '.')
 /** 2026-12-22 → 2026.12.22 */
 export const longDate = (date: string) => date.replaceAll('-', '.')
 
+const koreanParts = (time: string) =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(new Date(time))
+      .map(({ type, value }) => [type, value])
+  )
+
+/** 시각을 한국 날짜로. 2026.12.24 */
+export function koreanDate(time: string): string {
+  const { year, month, day } = koreanParts(time)
+  return `${year}.${month}.${day}`
+}
+
+/** 시각을 한국 시각으로. 12.24 18:30 */
+export function koreanTime(time: string): string {
+  const { month, day, hour, minute } = koreanParts(time)
+  return `${month}.${day} ${hour}:${minute}`
+}
+
 const MARKET_NAMES: Readonly<Record<Stock['market'], string>> = {
   KOSPI: '코스피',
   KOSDAQ: '코스닥',

@@ -3,7 +3,6 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
@@ -71,33 +70,6 @@ func putSplit(ctx context.Context, tx pgx.Tx, s split) (bool, error) {
 		      (excluded.kind, excluded.from_quantity, excluded.to_quantity, excluded.source, excluded.state)`,
 		s.instrumentID, s.Date, s.kind, s.From, s.To, s.source, s.state)
 	return tag.RowsAffected() > 0, err
-}
-
-// CancelSplit은 잘못 찾은 분할을 취소하고 화면용 가격을 다시 만든다. 다음 수집이 되살리지 않는다.
-func (s *Store) CancelSplit(ctx context.Context, seriesKey string, date time.Time) error {
-	return s.inTx(ctx, func(tx pgx.Tx) error {
-		var id int
-		var name string
-		err := tx.QueryRow(ctx, `
-			UPDATE splits SET state = 'CANCELLED', decided_by_admin = true, updated_at = now(), unannounced = true
-			FROM instruments i
-			WHERE i.id = instrument_id AND i.series_key = $1 AND date = $2
-			RETURNING i.id, CASE WHEN i.kind = 'INDEX' THEN 'INDEX' ELSE i.calendar END`,
-			seriesKey, date).Scan(&id, &name)
-		if err != nil {
-			return fmt.Errorf("%s %s 분할을 찾지 못했다: %w", seriesKey, date.Format(time.DateOnly), err)
-		}
-		changed, err := rebuild(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if changed {
-			if err := bumpSeries(ctx, tx, name, id); err != nil {
-				return err
-			}
-		}
-		return announceSplits(ctx, tx)
-	})
 }
 
 type displayRow struct {

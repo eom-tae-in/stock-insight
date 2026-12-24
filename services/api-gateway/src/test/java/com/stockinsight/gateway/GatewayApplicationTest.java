@@ -51,7 +51,7 @@ class GatewayApplicationTest {
     void everyPublicPathInTheContractReachesItsServiceAndInternalPathsDoNot(String service) throws Exception {
         for (String path : contractPaths(service)) {
             HttpResponse<String> response = get(path.replaceAll("\\{[^}]+}", "0193f0aa-0000-7000-8000-000000000001"),
-                    SERVICES.token());
+                    SERVICES.token(claims -> claims.claim("admin", true), SERVICES.key));
             if (path.startsWith("/api/v1/internal/")) {
                 assertThat(response.statusCode()).as(path).isEqualTo(404);
             } else {
@@ -122,6 +122,23 @@ class GatewayApplicationTest {
         HttpResponse<String> response = get("/api/v1/cards", token);
         assertThat(response.statusCode()).isEqualTo(403);
         assertThat(response.body()).contains("\"code\":\"FORBIDDEN\"");
+    }
+
+    @Test
+    void onlyAdminsReachAdminPaths() throws Exception {
+        SERVICES.lastHeaders = null;
+        String path = "/api/v1/admin/notices";
+        assertThat(get(path, null).statusCode()).isEqualTo(401);
+        assertThat(get(path, SERVICES.token()).statusCode()).isEqualTo(403);
+        assertThat(get(path, SERVICES.token(), "X-Admin", "true").statusCode()).isEqualTo(403);
+        for (Object forged : List.of("true", 1, false)) {
+            assertThat(get(path, SERVICES.token(claims -> claims.claim("admin", forged), SERVICES.key)).statusCode())
+                    .as("%s", forged).isEqualTo(403);
+        }
+        assertThat(get(path, SERVICES.token(
+                claims -> claims.claim("scope", List.of("internal")).claim("admin", true), SERVICES.key)).statusCode())
+                .as("서비스 토큰").isEqualTo(403);
+        assertThat(SERVICES.lastHeaders).isNull();
     }
 
     private void assertRejected(String token) throws Exception {

@@ -91,8 +91,8 @@ func testKREvents(t *testing.T, db *pgxpool.Pool) {
 	must(t, collector.CollectKR(t.Context()))
 	sameText(t, sendAll(t, collector.Store), "")
 
-	must(t, collector.Store.CancelSplit(t.Context(), "KR|035720", market.Date(2020, 1, 14)))
-	must(t, collector.Store.CancelSplit(t.Context(), "KR|000002", market.Date(2020, 1, 10)))
+	cancelSplit(t, collector.Store, "KR|035720", market.Date(2020, 1, 14))
+	cancelSplit(t, collector.Store, "KR|000002", market.Date(2020, 1, 10))
 	must(t, collector.CollectKR(t.Context()))
 	sameText(t, sendAll(t, collector.Store), "KR|035720 2020-01-14 1:5 CANCELLED\nKR true [] 2020-01-17")
 
@@ -193,7 +193,7 @@ func testSubscriptions(t *testing.T, db *pgxpool.Pool) {
 	change(card1, false, 5)
 
 	// 마지막으로 쓴 지 90일이 지나면 지운다. 화면에서 보면 늦춰진다. 관리자가 정한 분할은 남는다.
-	must(t, s.CancelSplit(t.Context(), "US|NVDA", market.Date(2026, 6, 10)))
+	cancelSplit(t, s, "US|NVDA", market.Date(2026, 6, 10))
 	viewed := now.AddDate(0, 0, 50)
 	must(t, s.ReceiveViews(t.Context(), eventID(), []string{"US|NVDA"}, market.DateIn(viewed, market.Seoul), viewed))
 	kept := "SELECT concat_ws(' ', (SELECT count(*) > 0 FROM raw_prices WHERE instrument_id = " + fmt.Sprint(id) + "), (SELECT count(*) FROM collections), (SELECT string_agg(state, ' ') FROM splits))"

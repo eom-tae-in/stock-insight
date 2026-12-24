@@ -46,6 +46,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/prices/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 공급원의 상태 */
+        get: operations["getPriceStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/prices/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 받지 못한 시계열 */
+        get: operations["listPriceFailures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/prices/recollections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 다시 받기
+         * @description `series_keys`가 있으면 그 가운데 실패한 것만, 없으면 그 공급원의 실패를 모두 다시 받고 막힘도 푼다.
+         */
+        post: operations["recollectPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/prices/splits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 분할 기록 */
+        get: operations["listSplits"];
+        /**
+         * 분할 직접 적기
+         * @description 그날의 기록이 이미 있으면 고친다. 다음 수집이 되돌리지 않는다. 지수는 404다.
+         */
+        put: operations["putSplit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/prices/splits/{split_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                split_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 분할이 맞는지 정하기
+         * @description 다음 수집이 되돌리지 않는다.
+         */
+        patch: operations["decideSplit"];
+        trace?: never;
+    };
     "/api/v1/internal/collections": {
         parameters: {
             query?: never;
@@ -208,6 +305,99 @@ export interface components {
             /** @description 1주가 10주가 되면 10 */
             to: number;
         };
+        /**
+         * @description OFF 설정하지 않음 · BLOCKED 공급원이 막아 쉬는 중 · LATE 와야 할 날의 값이 하루 넘게 오지 않음 · OK 정상
+         * @enum {string}
+         */
+        SourceState: "OFF" | "BLOCKED" | "LATE" | "OK";
+        SourceStatuses: {
+            items: {
+                source: components["schemas"]["Source"];
+                state: components["schemas"]["SourceState"];
+                /**
+                 * Format: date
+                 * @description 받은 값의 마지막 날. 받은 적이 없으면 null
+                 */
+                data_through: string | null;
+                /**
+                 * Format: date-time
+                 * @description BLOCKED일 때 다시 부를 때
+                 */
+                blocked_until: string | null;
+                series_count: number;
+                failed_count: number;
+            }[];
+        };
+        /** @enum {string} */
+        Source: "KR" | "US" | "INDEX";
+        Failures: {
+            items: {
+                series_key: components["schemas"]["SeriesKey"];
+                name: string;
+                reason: string;
+                /** @description 이어서 실패한 횟수 */
+                attempts: number;
+                /** Format: date-time */
+                last_failed_at: string | null;
+                /**
+                 * Format: date-time
+                 * @description 스스로 다시 시도할 때. 멈췄으면 null
+                 */
+                next_attempt_at: string | null;
+            }[];
+        };
+        Recollection: {
+            source: components["schemas"]["Source"];
+            series_keys?: components["schemas"]["SeriesKey"][];
+        };
+        Requeued: {
+            /** @description 줄에 다시 넣은 시계열의 수 */
+            requeued: number;
+        };
+        SplitRecord: {
+            /** Format: uuid */
+            split_id: string;
+            series_key: components["schemas"]["SeriesKey"];
+            name: string;
+            /** Format: date */
+            date: string;
+            /**
+             * @description SPLIT 분할과 병합 · RIGHTS 권리락 · UNKNOWN 이유를 정하지 못함
+             * @enum {string}
+             */
+            kind: "SPLIT" | "RIGHTS" | "UNKNOWN";
+            from: number;
+            /** @description `from`주가 `to`주로 바뀌었다 */
+            to: number;
+            /** @enum {string} */
+            source: "FSC" | "YAHOO" | "ADMIN";
+            /**
+             * @description REVIEW는 관리자가 확인할 때까지 가격에 반영하지 않는다
+             * @enum {string}
+             */
+            state: "REVIEW" | "APPLIED" | "CANCELLED";
+            decided_by_admin: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SplitRecords: {
+            items: components["schemas"]["SplitRecord"][];
+        };
+        SplitDecision: {
+            /** @enum {string} */
+            state: "APPLIED" | "CANCELLED";
+        };
+        SplitDraft: {
+            series_key: components["schemas"]["SeriesKey"];
+            /**
+             * Format: date
+             * @description 바뀐 가격으로 거래한 첫날. 오늘까지
+             */
+            date: string;
+            from: number;
+            /** @description `from`과 달라야 한다 */
+            to: number;
+        };
         /** @description RFC 9457 오류. 화면 문구는 `web`이 `code`를 보고 고른다. */
         Problem: {
             type: string;
@@ -294,6 +484,161 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+        };
+    };
+    getPriceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정한 순서대로 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceStatuses"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listPriceFailures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 멈춘 것부터, 최근에 실패한 순서로 200개까지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failures"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    recollectPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Recollection"];
+            };
+        };
+        responses: {
+            /** @description 줄에 넣었음. 받는 것은 뒤에서 한다 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requeued"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listSplits: {
+        parameters: {
+            query?: {
+                /** @description 종목 이름이나 코드 */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 확인이 필요한 것부터, 최근에 바뀐 순서로 200개까지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitRecords"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    putSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitDraft"];
+            };
+        };
+        responses: {
+            /** @description 가격을 다시 만들었음 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitRecord"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    decideSplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                split_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitDecision"];
+            };
+        };
+        responses: {
+            /** @description 가격을 다시 만들었음 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitRecord"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     startCollection: {

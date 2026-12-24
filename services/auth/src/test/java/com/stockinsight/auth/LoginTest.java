@@ -375,6 +375,60 @@ class LoginTest {
         assertInvalidGrant(refresh(tokens));
     }
 
+    @Test
+    void suspendedPersonIsOutUntilAnAdminLetsThemBackIn() throws Exception {
+        Person person = person("Noisy@example.com");
+        JsonNode tokens = signUp("kakao", person);
+        String access = tokens.get("access_token").asString();
+        String suspension = "/api/v1/admin/accounts/" + subject(tokens) + "/suspension";
+        String admin = adminToken();
+
+        assertThat(browser.putWithToken(suspension, admin).statusCode()).isEqualTo(204);
+        assertInvalidGrant(refresh(tokens));
+        assertThat(browser.getWithToken("/api/v1/account", access).statusCode()).isEqualTo(401);
+        assertThat(browser.deleteWithToken("/api/v1/account", access).statusCode()).isEqualTo(401);
+        assertThat(accountsOf(person)).isEqualTo(1);
+        assertThat(location(comeBack("kakao", person, location(browser.get(authorizeUrl("kakao"))))))
+                .isEqualTo(CALLBACK + "?error=account_suspended&state=" + STATE);
+
+        JsonNode found = json(browser.getWithToken("/api/v1/admin/accounts?q=noisy@EXAMPLE", admin)).get("items");
+        assertThat(found).hasSize(1);
+        assertThat(found.get(0).get("suspended_at").isNull()).isFalse();
+        assertThat(found.get(0).get("last_seen_at").isNull()).isFalse();
+
+        assertThat(browser.deleteWithToken(suspension, admin).statusCode()).isEqualTo(204);
+        assertThat(location(comeBack("kakao", person, location(browser.get(authorizeUrl("kakao"))))))
+                .startsWith(ISSUER + "/oauth2/authorize?");
+    }
+
+    @Test
+    void onlyAdminsManageAccountsAndAdminsAreNotSuspended() throws Exception {
+        JsonNode user = signUp("kakao", person(null));
+        String access = user.get("access_token").asString();
+        assertThat(verify(access).getClaims()).doesNotContainKey("admin");
+        String target = "/api/v1/admin/accounts/" + subject(user) + "/suspension";
+        assertThat(browser.getWithToken("/api/v1/admin/accounts", access).statusCode()).isEqualTo(403);
+        assertThat(browser.putWithToken(target, access).statusCode()).isEqualTo(403);
+        assertThat(browser.deleteWithToken(target, access).statusCode()).isEqualTo(403);
+        assertThat(browser.get("/api/v1/admin/accounts").statusCode()).isEqualTo(401);
+
+        String admin = adminToken();
+        assertThat(json(browser.getWithToken("/api/v1/account", admin)).get("admin").asBoolean()).isTrue();
+        String self = "/api/v1/admin/accounts/" + SignedJWT.parse(admin).getJWTClaimsSet().getSubject() + "/suspension";
+        assertThat(browser.putWithToken(self, admin).statusCode()).isEqualTo(409);
+        String nobody = "/api/v1/admin/accounts/" + UUID.randomUUID() + "/suspension";
+        assertThat(browser.putWithToken(nobody, admin).statusCode()).isEqualTo(404);
+        assertThat(browser.deleteWithToken(nobody, admin).statusCode()).isEqualTo(404);
+        assertThat(json(browser.getWithToken("/api/v1/admin/accounts?q=" + subject(user), admin)).get("items")).hasSize(1);
+    }
+
+    /** 관리자로 정한 뒤 새로 받은 토큰부터 관리자다. */
+    private String adminToken() throws Exception {
+        JsonNode tokens = signUp("google", person(null));
+        jdbc.update("update accounts set admin = true where id = ?", UUID.fromString(subject(tokens)));
+        return json(refresh(tokens)).get("access_token").asString();
+    }
+
     private void due(UUID userId, String ago) {
         jdbc.update("update withdrawals set next_attempt_at = now(), requested_at = now() - ?::interval where user_id = ?",
                 ago, userId);

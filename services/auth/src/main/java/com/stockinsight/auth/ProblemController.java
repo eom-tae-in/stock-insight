@@ -18,6 +18,7 @@ class ProblemController implements ErrorController {
                 : HttpStatus.NOT_FOUND;
         String code = switch (status) {
             case UNAUTHORIZED -> "UNAUTHENTICATED";
+            case FORBIDDEN -> "FORBIDDEN";
             case HttpStatus other when other.is5xxServerError() -> "INTERNAL_ERROR";
             default -> "INVALID_REQUEST";
         };

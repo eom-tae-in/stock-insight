@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class UserEraser {
     /** 지우기만 하면 되는 표. 카드는 구독이 끝난 것을 알려야 해서 따로 지운다. */
-    private static final List<String> TABLES = List.of("daily_usage", "evidence_defaults");
+    private static final List<String> TABLES = List.of("daily_usage", "evidence_defaults", "notice_dismissals");
 
     private final CardStore cards;
     private final JdbcTemplate jdbc;

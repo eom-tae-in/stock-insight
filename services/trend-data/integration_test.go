@@ -32,6 +32,7 @@ func TestIntegration(t *testing.T) {
 		"공급원이 멈춘 동안":     testOutage,
 		"문제가 있는 검색어":     testBrokenSeries,
 		"조회":             testQueries,
+		"관리자":            testAdmin,
 		"토큰 확인":          testTokens,
 		"구독에 따른 갱신과 삭제":  testSubscriptions,
 		"구독 맞추기":         testReconcile,
