@@ -13,7 +13,7 @@ report() { # 결과, 설명
 if [ "${E2E_TARGET:-}" = k3d ]; then
   kube() { kubectl --context k3d-stock-insight -n stock-insight "$@"; }
   running=$(kube get pods -o jsonpath='{range .items[?(@.status.containerStatuses[0].ready==true)]}{.metadata.labels.app\.kubernetes\.io/name} healthy{"\n"}{end}')
-  inside() { name=$1; shift; kube exec "statefulset/$name" -- "$@"; }
+  inside() { name=$1; shift; kube exec "statefulset/$name" -c "$name" -- "$@"; }
 else
   running=$(docker compose -f compose.yaml ps --status running --format '{{.Service}} {{.Health}}')
   inside() { docker compose -f compose.yaml exec -T "$@"; }

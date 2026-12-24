@@ -6,6 +6,7 @@ resources:
   - ../../base
   - ../../../e2e/fake-social
   - mailpit.yaml
+  - s3.yaml
 images:
   - { name: stock-insight/web, newTag: local }
   - { name: stock-insight/api-gateway, newTag: local }
@@ -14,6 +15,7 @@ images:
   - { name: stock-insight/market-data, newTag: local }
   - { name: stock-insight/trend-data, newTag: local }
   - { name: stock-insight/insight, newTag: local }
+  - { name: stock-insight/postgres, newTag: local }
 configMapGenerator:
   - name: site
     literals:
@@ -21,6 +23,7 @@ configMapGenerator:
       - AUTH_ORIGIN=http://localhost:8081
       - SMTP_HOST=mailpit
       - MAIL_FROM=no-reply@example.com
+      - BACKUP_S3_ENDPOINT=s3:7070
 secretGenerator:
   - name: postgres
     literals:
@@ -30,6 +33,10 @@ secretGenerator:
       - MARKET_DATA_DB_PASSWORD=local-market-data
       - TREND_DATA_DB_PASSWORD=local-trend-data
       - INSIGHT_DB_PASSWORD=local-insight
+      - PGBACKREST_REPO1_S3_KEY=local-only
+      - PGBACKREST_REPO1_S3_KEY_SECRET=local-only
+      - PGBACKREST_REPO1_CIPHER_PASS=local-only
+      - PGBACKREST_REPO1_STORAGE_VERIFY_TLS=n # 가짜 저장소는 스스로 만든 인증서를 쓴다
   - name: rabbitmq
     literals:
       - PASSWORD=local-only

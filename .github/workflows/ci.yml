@@ -231,6 +231,7 @@ jobs:
             market-data.context=services/market-data
             trend-data.context=services/trend-data
             insight.context=services/insight
+            postgres.context=infra/postgres
             web.cache-from=type=gha,scope=web
             api-gateway.cache-from=type=gha,scope=api-gateway
             auth.cache-from=type=gha,scope=auth
@@ -238,6 +239,7 @@ jobs:
             market-data.cache-from=type=gha,scope=market-data
             trend-data.cache-from=type=gha,scope=trend-data
             insight.cache-from=type=gha,scope=insight
+            postgres.cache-from=type=gha,scope=postgres
             ${{ github.event_name == 'push' && 'web.cache-to=type=gha,mode=max,scope=web' || '' }}
             ${{ github.event_name == 'push' && 'api-gateway.cache-to=type=gha,mode=max,scope=api-gateway' || '' }}
             ${{ github.event_name == 'push' && 'auth.cache-to=type=gha,mode=max,scope=auth' || '' }}
@@ -245,6 +247,7 @@ jobs:
             ${{ github.event_name == 'push' && 'market-data.cache-to=type=gha,mode=max,scope=market-data' || '' }}
             ${{ github.event_name == 'push' && 'trend-data.cache-to=type=gha,mode=max,scope=trend-data' || '' }}
             ${{ github.event_name == 'push' && 'insight.cache-to=type=gha,mode=max,scope=insight' || '' }}
+            ${{ github.event_name == 'push' && 'postgres.cache-to=type=gha,mode=max,scope=postgres' || '' }}
       - name: Compose로 띄워 서비스와 DB 경계 확인
         run: |
           docker compose up --no-build --wait --wait-timeout 300
@@ -277,6 +280,12 @@ jobs:
         env:
           E2E_TARGET: k3d
         run: npm ci && npx playwright install --with-deps chromium && npm test
+      - name: 백업, 빈 DB로 복구, 원하는 시각으로 되돌리기
+        run: deploy/backup-check.sh
+      - name: 복구한 DB로 서비스가 이어서 도는지 확인
+        run: infra/local/check.sh
+        env:
+          E2E_TARGET: k3d
       - name: 서버와 서비스가 쓴 메모리
         run: kubectl top nodes && kubectl top pods --all-namespaces --sort-by=memory && df -h /
       - if: failure()
