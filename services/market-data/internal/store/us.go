@@ -70,28 +70,32 @@ type Task struct {
 	Symbol       string
 	IsIndex      bool
 	Attempts     int
-	LastDate     *time.Time // 가진 가격의 마지막 날. 없으면 처음 받는다
+	FirstDate    *time.Time // 가진 가격의 첫날과 마지막 날. 없으면 처음 받는다
+	LastDate     *time.Time
 	LastFullAt   *time.Time
 	Ignored      []time.Time // 관리자가 취소한 분할
 }
 
 // NextTask는 지금 받을 시계열을 하나 고른다. 없으면 nil이다.
-// 새로 부탁받은 것이 먼저고, 그다음은 expected까지 들어오지 않은 지수다.
+// 새로 부탁받은 것이 먼저고, 그다음은 expected까지 들어오지 않은 지수와 구독이 있는 종목이다.
 func (s *Store) NextTask(ctx context.Context, expected, now time.Time) (*Task, error) {
 	var task Task
 	err := s.DB.QueryRow(ctx, `
-		SELECT i.id, i.series_key, i.source_symbol, i.kind = 'INDEX', c.attempts, last.date, c.last_full_at,
+		SELECT i.id, i.series_key, i.source_symbol, i.kind = 'INDEX', c.attempts, have.first, have.last, c.last_full_at,
 		       ARRAY(SELECT s.date FROM splits s
 		             WHERE s.instrument_id = i.id AND s.state = 'CANCELLED' AND s.decided_by_admin)
 		FROM collections c
 		JOIN instruments i ON i.id = c.instrument_id
-		CROSS JOIN LATERAL (SELECT max(date) AS date FROM raw_prices r WHERE r.instrument_id = i.id) last
+		CROSS JOIN LATERAL (
+		    SELECT min(date) AS first, max(date) AS last FROM raw_prices r WHERE r.instrument_id = i.id) have
 		WHERE c.next_attempt_at <= $2
 		  AND (c.state IN ('QUEUED', 'COLLECTING')
-		       OR (c.state = 'READY' AND i.kind = 'INDEX' AND (last.date IS NULL OR last.date < $1)))
-		ORDER BY c.state = 'READY', c.next_attempt_at, i.id
+		       OR (c.state = 'READY' AND i.listed AND (have.last IS NULL OR have.last < $1)
+		           AND (i.kind = 'INDEX' OR EXISTS (
+		               SELECT 1 FROM subscriptions s WHERE s.series_key = i.series_key AND s.active))))
+		ORDER BY c.state = 'READY', i.kind <> 'INDEX', c.next_attempt_at, i.id
 		LIMIT 1`, expected, now).Scan(&task.InstrumentID, &task.SeriesKey, &task.Symbol, &task.IsIndex, &task.Attempts,
-		&task.LastDate, &task.LastFullAt, &task.Ignored)
+		&task.FirstDate, &task.LastDate, &task.LastFullAt, &task.Ignored)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -134,7 +138,7 @@ func (s *Store) SaveHistory(ctx context.Context, task *Task, history *yahoo.Hist
 		}
 		// 같은 기간을 다시 받았는데 사라진 분할은 공급원이 정정한 것이다.
 		if _, err := tx.Exec(ctx, `
-			UPDATE splits SET state = 'CANCELLED', updated_at = now()
+			UPDATE splits SET state = 'CANCELLED', updated_at = now(), unannounced = true
 			WHERE instrument_id = $1 AND source = 'YAHOO' AND state = 'APPLIED' AND NOT decided_by_admin
 			  AND date > $2 AND NOT date = ANY($3)`, task.InstrumentID, from, dates); err != nil {
 			return err
@@ -148,12 +152,16 @@ func (s *Store) SaveHistory(ctx context.Context, task *Task, history *yahoo.Hist
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `
+		tag, err := tx.Exec(ctx, `
 			UPDATE collections
 			SET state = 'READY', attempts = 0, last_error = NULL, last_success_at = $2, next_attempt_at = $3,
 			    last_full_at = CASE WHEN $4 THEN $2 ELSE last_full_at END
-			WHERE instrument_id = $1`, task.InstrumentID, now, next, task.NeedsFull(now)); err != nil {
+			WHERE instrument_id = $1`, task.InstrumentID, now, next, task.NeedsFull(now))
+		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return errors.New("받는 사이에 지워졌다")
 		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE instruments SET average_trading_value = (
@@ -162,21 +170,37 @@ func (s *Store) SaveHistory(ctx context.Context, task *Task, history *yahoo.Hist
 			WHERE id = $1 AND kind <> 'INDEX'`, task.InstrumentID); err != nil {
 			return err
 		}
-		if !changed {
-			return nil
+		if changed {
+			name := marketUS
+			if task.IsIndex {
+				name = marketIndex
+			}
+			if err := bumpSeries(ctx, tx, name, task.InstrumentID); err != nil {
+				return err
+			}
 		}
-		name := marketUS
-		if task.IsIndex {
-			name = marketIndex
-		}
-		_, err = bump(ctx, tx, name)
-		return err
+		return announceSplits(ctx, tx)
 	})
 }
 
 // NeedsFull은 처음이거나 통째로 받은 지 일주일이 지났으면 true다.
 func (t *Task) NeedsFull(now time.Time) bool {
 	return t.LastDate == nil || t.LastFullAt == nil || now.Sub(*t.LastFullAt) >= 7*24*time.Hour
+}
+
+// Contradicts는 이미 가진 날의 종가와 1% 넘게 다른 것이 있는지 본다. 전에 받을 때 분할이 가격에는 반영되고
+// 기록에는 없었으면 이렇게 된다. 그러면 가진 기간을 모두 다시 받아야 한다.
+func (s *Store) Contradicts(ctx context.Context, task *Task, bars []market.Bar) (found bool, err error) {
+	dates, closes := make([]time.Time, len(bars)), make([]float64, len(bars))
+	for i, bar := range bars {
+		dates[i], closes[i] = bar.Date, bar.Close
+	}
+	err = s.DB.QueryRow(ctx, `
+		SELECT EXISTS (
+		    SELECT 1 FROM unnest($2::date[], $3::float8[]) AS n(date, close)
+		    JOIN raw_prices r ON r.instrument_id = $1 AND r.date = n.date
+		    WHERE abs(r.close - n.close) > n.close * 0.01)`, task.InstrumentID, dates, closes).Scan(&found)
+	return found, err
 }
 
 func saveBars(ctx context.Context, tx pgx.Tx, instrumentID int, bars []market.Bar) error {

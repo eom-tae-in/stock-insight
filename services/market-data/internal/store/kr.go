@@ -225,11 +225,12 @@ func (s *Store) refreshDays(ctx context.Context, tx pgx.Tx, changed bool, dates 
 		}
 		changed = changed || rebuilt
 	}
-	if !changed {
-		return nil
+	if changed {
+		if _, err := bump(ctx, tx, marketKR); err != nil {
+			return err
+		}
 	}
-	_, err := bump(ctx, tx, marketKR)
-	return err
+	return announceSplits(ctx, tx)
 }
 
 // detectSplits는 그날의 기준가(종가 − 전일 대비)가 바로 앞 거래일의 종가와 다른 종목을 찾는다(ADR-0007).
@@ -295,7 +296,7 @@ func detectSplits(ctx context.Context, tx pgx.Tx, date time.Time) ([]int, error)
 	}
 	// 공급원이 값을 고쳐 더는 분할로 보이지 않는 기록을 거둔다.
 	rows, err = tx.Query(ctx, `
-		UPDATE splits SET state = 'CANCELLED', updated_at = now()
+		UPDATE splits SET state = 'CANCELLED', updated_at = now(), unannounced = true
 		WHERE date = $1 AND source = 'FSC' AND state <> 'CANCELLED' AND NOT decided_by_admin
 		  AND NOT instrument_id = ANY($2)
 		RETURNING instrument_id`, date, found)

@@ -28,9 +28,14 @@ func TestIntegration(t *testing.T) {
 		"빠진 날을 나중에 채워도 결과가 같다": testKRGap,
 		"미국 수집과 분할":            testUS,
 		"미국 공급원 실패":            testUSFailures,
+		"미국 분할 당일":             testUSSplitDay,
 		"미국 종목 목록":             testUSSymbols,
 		"검색과 내부 조회":            testQueries,
 		"토큰 확인":                testTokens,
+		"국내 이벤트":               testKREvents,
+		"구독에 따른 갱신과 삭제":        testSubscriptions,
+		"구독 맞추기":               testReconcile,
+		"RabbitMQ로 주고받기":       testMessaging,
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) { test(t, copyDatabase(t, template)) })

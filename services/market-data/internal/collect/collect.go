@@ -38,7 +38,9 @@ type Collector struct {
 	FSC    *fsc.Client
 	Yahoo  *yahoo.Client
 	Nasdaq *nasdaq.Client
-	Now    func() time.Time
+	// Reconcile은 하루 한 번 구독 기록을 원본과 맞춘다. nil이면 하지 않는다.
+	Reconcile func(context.Context) error
+	Now       func() time.Time
 	// YahooInterval은 Yahoo를 부르는 간격이다.
 	YahooInterval time.Duration
 
@@ -96,7 +98,20 @@ func (c *Collector) runLocked(ctx context.Context) error {
 	if c.Yahoo != nil {
 		loops.Go(func() { every(ctx, time.Minute, c.wake, "us prices", c.CollectUS) })
 	}
+	loops.Go(func() { every(ctx, 24*time.Hour, nil, "clean", c.Clean) })
+	if c.Reconcile != nil {
+		loops.Go(func() { every(ctx, 24*time.Hour, nil, "subscriptions", c.Reconcile) })
+	}
 	return keepLock(ctx, conn)
+}
+
+// Clean은 오래된 이벤트 기록과 쓰지 않는 미국 종목의 데이터를 지운다.
+func (c *Collector) Clean(ctx context.Context) error {
+	deleted, err := c.Store.DeleteUnused(ctx, c.Now())
+	if deleted > 0 {
+		slog.Info("unused series deleted", "count", deleted)
+	}
+	return errors.Join(err, c.Store.CleanEvents(ctx, c.Now()))
 }
 
 // keepLock은 잠금을 쥔 연결이 끊기면 돌아온다.
@@ -134,8 +149,21 @@ func sleep(ctx context.Context, wait time.Duration, wake <-chan struct{}) {
 	}
 }
 
-// CollectKR은 받지 못한 날을 오래된 날부터 받는다. 처음이면 공급원이 주는 첫날부터다.
+// CollectKR은 국내를 받고, 바뀐 것이 있으면 한 번 알린다.
 func (c *Collector) CollectKR(ctx context.Context) error {
+	return errors.Join(c.collectKR(ctx), c.announce(ctx, market.KR))
+}
+
+// announce는 그 시장과 지수의 바뀐 가격을 알린다. 수집이 실패했어도 그 전까지 받은 것은 알린다.
+func (c *Collector) announce(ctx context.Context, name string) error {
+	if ctx.Err() != nil {
+		return nil // 다음에 켜질 때 알린다
+	}
+	return errors.Join(c.Store.AnnouncePrices(ctx, name), c.Store.AnnouncePrices(ctx, "INDEX"))
+}
+
+// collectKR은 받지 못한 날을 오래된 날부터 받는다. 처음이면 공급원이 주는 첫날부터다.
+func (c *Collector) collectKR(ctx context.Context) error {
 	yesterday := market.DateIn(c.Now(), market.Seoul).AddDate(0, 0, -1)
 	days, err := c.Store.DaysToAsk(ctx, fsc.FirstDay, yesterday, c.Now())
 	if err != nil {
@@ -200,8 +228,13 @@ func (c *Collector) CollectSymbols(ctx context.Context) error {
 	return nil
 }
 
-// CollectUS는 줄에 있는 시계열을 하나씩 천천히 받는다. 줄이 비거나 막히면 돌아온다.
+// CollectUS는 미국을 받고, 바뀐 것이 있으면 한 번 알린다.
 func (c *Collector) CollectUS(ctx context.Context) error {
+	return errors.Join(c.collectUS(ctx), c.announce(ctx, market.US))
+}
+
+// collectUS는 줄에 있는 시계열을 하나씩 천천히 받는다. 줄이 비거나 막히면 돌아온다.
+func (c *Collector) collectUS(ctx context.Context) error {
 	for ctx.Err() == nil {
 		until, err := c.Store.BlockedUntil(ctx, ProviderYahoo)
 		if err != nil || c.Now().Before(until) {
@@ -237,6 +270,9 @@ func (c *Collector) collectOne(ctx context.Context, task *store.Task, expected t
 		from = today.AddDate(0, -usHistoryMonths, 0)
 	case task.NeedsFull(now):
 		from = today.AddDate(-5, 0, 0) // 빠진 분할과 정정을 찾는다
+		if task.FirstDate.Before(from) {
+			from = *task.FirstDate
+		}
 	default:
 		from = task.LastDate.AddDate(0, 0, -7)
 	}
@@ -246,6 +282,18 @@ func (c *Collector) collectOne(ctx context.Context, task *store.Task, expected t
 	}
 
 	history, err := c.Yahoo.Fetch(ctx, task.Symbol, from, task.Ignored)
+	if err == nil && task.FirstDate != nil && from.After(*task.FirstDate) {
+		contradicts, checkError := c.Store.Contradicts(ctx, task, history.Bars)
+		if checkError != nil {
+			return false, checkError
+		}
+		if contradicts {
+			slog.Warn("us series is collected again", "series", task.SeriesKey)
+			from = *task.FirstDate
+			sleep(ctx, c.YahooInterval, nil)
+			history, err = c.Yahoo.Fetch(ctx, task.Symbol, from, task.Ignored)
+		}
+	}
 	if err == nil && len(history.Bars) == 0 && task.LastDate == nil {
 		err = errors.New("가격이 하나도 없다")
 	}

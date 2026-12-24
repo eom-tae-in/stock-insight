@@ -73,6 +73,7 @@ func (s *Store) ListCountry(ctx context.Context, country string, after, limit in
 type Collection struct {
 	State         string
 	LastSuccessAt *time.Time
+	Subscribed    bool // 활성 구독이 있어 날마다 갱신한다
 }
 
 // Series는 한 시계열을 계산하는 데 필요한 것을 모은 것이다.
@@ -120,7 +121,11 @@ func (s *Store) ReadSeries(ctx context.Context, instrumentID int, from time.Time
 		if series.Splits, err = pgx.CollectRows(rows, pgx.RowToStructByPos[market.Split]); err != nil {
 			return err
 		}
-		rows, err = tx.Query(ctx, "SELECT state, last_success_at FROM collections WHERE instrument_id = $1", instrumentID)
+		rows, err = tx.Query(ctx, `
+			SELECT c.state, c.last_success_at, EXISTS (
+			    SELECT 1 FROM subscriptions s WHERE s.series_key = i.series_key AND s.active)
+			FROM collections c JOIN instruments i ON i.id = c.instrument_id
+			WHERE c.instrument_id = $1`, instrumentID)
 		if err != nil {
 			return err
 		}
@@ -235,14 +240,20 @@ func (s *Store) ClosingPrices(
 // Request는 미국 종목의 수집을 줄에 넣는다. 이미 있거나 받는 중이면 created가 false다. 실패했던 것은 다시 넣는다.
 func (s *Store) Request(ctx context.Context, instrumentID int, now time.Time) (state string, created bool, err error) {
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		today := market.DateIn(now, market.Seoul)
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO collections (instrument_id, state, next_attempt_at) VALUES ($1, 'QUEUED', $2)
+			INSERT INTO collections (instrument_id, state, next_attempt_at, last_used_on) VALUES ($1, 'QUEUED', $2, $3)
 			ON CONFLICT (instrument_id) DO UPDATE SET state = 'QUEUED', attempts = 0, next_attempt_at = $2
-			WHERE collections.state = 'FAILED'`, instrumentID, now)
+			WHERE collections.state = 'FAILED'`, instrumentID, now, today)
 		if err != nil {
 			return err
 		}
 		created = tag.RowsAffected() > 0
+		if _, err := tx.Exec(ctx,
+			"UPDATE collections SET last_used_on = $2 WHERE instrument_id = $1 AND last_used_on < $2",
+			instrumentID, today); err != nil {
+			return err
+		}
 		return tx.QueryRow(ctx, "SELECT state FROM collections WHERE instrument_id = $1", instrumentID).Scan(&state)
 	})
 	return state, created, err

@@ -34,6 +34,17 @@ func bump(ctx context.Context, tx pgx.Tx, name string) (revision int64, err erro
 	return revision, err
 }
 
+// bumpSeries는 판을 올리고, 종목마다 따로 받는 시계열이면 바뀐 판을 적는다.
+func bumpSeries(ctx context.Context, tx pgx.Tx, name string, instrumentID int) error {
+	revision, err := bump(ctx, tx, name)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx,
+		"UPDATE collections SET changed_revision = $2 WHERE instrument_id = $1", instrumentID, revision)
+	return err
+}
+
 // split은 저장할 분할 기록이다.
 type split struct {
 	instrumentID int
@@ -53,7 +64,7 @@ func putSplit(ctx context.Context, tx pgx.Tx, s split) (bool, error) {
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (instrument_id, date) DO UPDATE
 		SET kind = excluded.kind, from_quantity = excluded.from_quantity, to_quantity = excluded.to_quantity,
-		    source = excluded.source, state = excluded.state, updated_at = now()
+		    source = excluded.source, state = excluded.state, updated_at = now(), unannounced = true
 		WHERE NOT splits.decided_by_admin
 		  AND (splits.kind, splits.from_quantity, splits.to_quantity, splits.source, splits.state)
 		      IS DISTINCT FROM
@@ -68,7 +79,7 @@ func (s *Store) CancelSplit(ctx context.Context, seriesKey string, date time.Tim
 		var id int
 		var name string
 		err := tx.QueryRow(ctx, `
-			UPDATE splits SET state = 'CANCELLED', decided_by_admin = true, updated_at = now()
+			UPDATE splits SET state = 'CANCELLED', decided_by_admin = true, updated_at = now(), unannounced = true
 			FROM instruments i
 			WHERE i.id = instrument_id AND i.series_key = $1 AND date = $2
 			RETURNING i.id, CASE WHEN i.kind = 'INDEX' THEN 'INDEX' ELSE i.calendar END`,
@@ -77,11 +88,15 @@ func (s *Store) CancelSplit(ctx context.Context, seriesKey string, date time.Tim
 			return fmt.Errorf("%s %s 분할을 찾지 못했다: %w", seriesKey, date.Format(time.DateOnly), err)
 		}
 		changed, err := rebuild(ctx, tx, id)
-		if err != nil || !changed {
+		if err != nil {
 			return err
 		}
-		_, err = bump(ctx, tx, name)
-		return err
+		if changed {
+			if err := bumpSeries(ctx, tx, name, id); err != nil {
+				return err
+			}
+		}
+		return announceSplits(ctx, tx)
 	})
 }
 

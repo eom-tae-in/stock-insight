@@ -178,7 +178,7 @@ func status(listing store.Listing, data *store.Series, calendar *store.Calendar,
 		return "NOT_COLLECTED", nil
 	}
 	state := data.Collection.State
-	if state == "READY" && listing.Kind == market.Index && len(data.Prices) > 0 {
+	if state == "READY" && listing.Listed && (listing.Kind == market.Index || data.Collection.Subscribed) && len(data.Prices) > 0 {
 		// 장이 끝나고 하루가 다 지나도록 들어오지 않았으면 늦은 것이다.
 		due := calendar.Next(data.Prices[len(data.Prices)-1].Date)
 		if !due.After(yahoo.Settled(now.Add(-12 * time.Hour))) {

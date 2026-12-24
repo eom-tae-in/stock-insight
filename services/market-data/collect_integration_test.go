@@ -292,6 +292,37 @@ func testUS(t *testing.T, db *pgxpool.Pool) {
 	expect(t, db, "SELECT state FROM splits", "CANCELLED")
 }
 
+// 분할한 날 장중에 받으면 Yahoo의 지난 가격은 이미 분할을 반영했고, 분할 기록은 있기도 없기도 하다.
+func testUSSplitDay(t *testing.T, db *pgxpool.Pool) {
+	for _, listed := range []bool{true, false} {
+		now := time.Date(2026, 6, 10, 11, 0, 0, 0, market.NewYork)
+		fake := usMarket(market.Date(2026, 6, 26))
+		collector := usCollector(t, db, fake, &now)
+		id := addNVDA(t, collector.Store)
+		_, err := db.Exec(t.Context(), "DELETE FROM collections WHERE instrument_id = $1", id)
+		must(t, err)
+		_, err = db.Exec(t.Context(), "DELETE FROM raw_prices WHERE instrument_id = $1", id)
+		must(t, err)
+		_, err = db.Exec(t.Context(), "DELETE FROM splits WHERE instrument_id = $1", id)
+		must(t, err)
+		fake.hideSplits = !listed
+		must(t, collector.Store.ReceiveSubscription(t.Context(), eventID(), store.Subscription{
+			ID: card1, SeriesKey: "US|NVDA", Active: true, Version: int64(eventCount),
+		}, now))
+		must(t, collector.CollectUS(t.Context()))
+		first := "SELECT concat_ws(' ', r.close, r.volume, p.close) FROM raw_prices r JOIN prices p USING (instrument_id, date) WHERE instrument_id = " + fmt.Sprint(id) + " ORDER BY date LIMIT 1"
+		if listed {
+			expect(t, db, first, "1200 1000 1200")
+		}
+
+		now = time.Date(2026, 6, 11, 20, 0, 0, 0, market.NewYork)
+		fake.hideSplits = false
+		must(t, collector.CollectUS(t.Context()))
+		expect(t, db, first, "1200 1000 120")
+		expect(t, db, "SELECT count(DISTINCT close)::text FROM raw_prices WHERE date < '2026-06-10' AND instrument_id = "+fmt.Sprint(id), "1")
+	}
+}
+
 func testUSFailures(t *testing.T, db *pgxpool.Pool) {
 	now := time.Date(2026, 6, 9, 20, 0, 0, 0, market.NewYork)
 	fake := usMarket(market.Date(2026, 6, 26))

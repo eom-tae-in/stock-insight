@@ -1,4 +1,4 @@
-// market-data 서비스. 종목 목록과 가격을 받아 저장하고 지표와 함께 준다.
+// market-data 서비스. 종목 목록과 가격을 받아 저장하고 지표와 함께 주며, 바뀌면 이벤트로 알린다.
 package main
 
 import (
@@ -13,10 +13,12 @@ import (
 	"time"
 	_ "time/tzdata" // 이미지에 시간대 파일이 없다
 
+	"github.com/eom-tae-in/stock-insight/services/market-data/internal/analysis"
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/api"
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/collect"
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/fsc"
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/market"
+	"github.com/eom-tae-in/stock-insight/services/market-data/internal/messaging"
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/nasdaq"
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/store"
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/yahoo"
@@ -36,7 +38,7 @@ func run() error {
 	defer stop()
 
 	settings := map[string]string{}
-	for _, name := range []string{"DATABASE_URL", "OIDC_ISSUER", "OIDC_JWKS_URI"} {
+	for _, name := range []string{"DATABASE_URL", "OIDC_ISSUER", "OIDC_JWKS_URI", "RABBITMQ_URL"} {
 		if settings[name] = os.Getenv(name); settings[name] == "" {
 			return errors.New(name + " is required")
 		}
@@ -49,6 +51,27 @@ func run() error {
 
 	data := &store.Store{DB: db}
 	collector := newCollector(data)
+	if address := os.Getenv("ANALYSIS_URL"); address != "" {
+		tokenURL, secret := os.Getenv("OIDC_TOKEN_URI"), os.Getenv("OIDC_CLIENT_SECRET")
+		if tokenURL == "" || secret == "" {
+			return errors.New("OIDC_TOKEN_URI and OIDC_CLIENT_SECRET are required with ANALYSIS_URL")
+		}
+		collector.Reconcile = (&analysis.Reconciler{
+			BaseURL:    address,
+			HTTP:       analysis.NewHTTPClient(ctx, market.NewHTTPClient(), tokenURL, secret),
+			Store:      data,
+			Now:        time.Now,
+			Subscribed: collector.Wake,
+		}).Reconcile
+	}
+	messenger := &messaging.Messenger{
+		URL:          settings["RABBITMQ_URL"],
+		Store:        data,
+		Now:          time.Now,
+		Subscribed:   collector.Wake,
+		PollInterval: time.Second,
+		RetryWait:    5 * time.Second,
+	}
 	mux := routes(db.Ping)
 	(&api.API{
 		Store: data,
@@ -57,9 +80,10 @@ func run() error {
 		Wake:  collector.Wake,
 	}).Routes(mux)
 
-	var collecting sync.WaitGroup
-	collecting.Go(func() { collector.Run(ctx) })
-	defer collecting.Wait()
+	var background sync.WaitGroup
+	background.Go(func() { collector.Run(ctx) })
+	background.Go(func() { messenger.Run(ctx) })
+	defer background.Wait()
 	defer stop()
 
 	server := &http.Server{
