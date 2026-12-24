@@ -4,17 +4,19 @@
 
 **지금 되는 것:** k3d로 이 컴퓨터에 전체를 띄우고 핵심 흐름을 확인한다. Argo CD로 맞추는 것과 비밀값을 잠그는 것도 k3d에서 확인했다. 운영 서버를 만드는 코드는 [`infra/tofu`](../infra/tofu/README.md)에 있다. **운영 서버는 아직 없고, 이미지를 올리고 버전 PR을 여는 워크플로는 실제로 돌려 보지 않았다**([로드맵](../docs/ROADMAP.md) 6-A).
 
-| 위치              | 내용                                                                     |
-| ----------------- | ------------------------------------------------------------------------ |
-| `base/`           | 로컬 k3d와 운영이 함께 쓰는 설정                                         |
-| `overlays/e2e/`   | k3d용. 가짜 소셜 로그인과 우편함, 시험용 비밀값                          |
-| `overlays/prod/`  | 운영용. 주소는 도메인을 산 뒤 채운다. 이미지 버전은 `images/`에만 적는다 |
-| `edge/`           | 밖에서 들어오는 길. Cloudflare 터널과 Traefik                            |
-| `argocd/`         | Argo CD와, Argo CD가 읽을 폴더 목록                                      |
-| `backup-check.sh` | k3d에서 백업과 복구를 끝까지 해 본다                                     |
-| `sealed-secrets/` | 잠근 비밀값을 클러스터 안에서만 푸는 프로그램                            |
-| `k3d.yaml`        | 운영과 같은 k3s 두 대(메모리 6GB씩). k3s 버전도 여기에 적는다            |
-| `k3d.sh`          | 클러스터를 만들고 전체를 올린다                                          |
+| 위치                | 내용                                                                     |
+| ------------------- | ------------------------------------------------------------------------ |
+| `base/`             | 로컬 k3d와 운영이 함께 쓰는 설정                                         |
+| `overlays/e2e/`     | k3d용. 가짜 소셜 로그인과 우편함, 시험용 비밀값                          |
+| `overlays/prod/`    | 운영용. 주소는 도메인을 산 뒤 채운다. 이미지 버전은 `images/`에만 적는다 |
+| `edge/`             | 밖에서 들어오는 길. Cloudflare 터널과 Traefik                            |
+| `monitoring/`       | 로그와 지표를 모아 Grafana Cloud로 보낸다                                |
+| `monitoring-check/` | k3d에서 장애를 내고 알림이 오는지 본다                                   |
+| `argocd/`           | Argo CD와 배포 알림, Argo CD가 읽을 폴더 목록                            |
+| `backup-check.sh`   | k3d에서 백업과 복구를 끝까지 해 본다                                     |
+| `sealed-secrets/`   | 잠근 비밀값을 클러스터 안에서만 푸는 프로그램                            |
+| `k3d.yaml`          | 운영과 같은 k3s 두 대(메모리 6GB씩). k3s 버전도 여기에 적는다            |
+| `k3d.sh`            | 클러스터를 만들고 전체를 올린다                                          |
 
 DB와 계정을 만드는 파일은 로컬 Compose와 같은 [`infra/postgres/init.sh`](../infra/postgres/init.sh), 가짜 소셜 로그인은 [`e2e/fake-social`](../e2e/fake-social/)을 쓴다.
 
@@ -28,6 +30,7 @@ deploy/k3d.sh up                                   # 모두 준비될 때까지 
 E2E_TARGET=k3d infra/local/check.sh                # 서비스 상태와 DB 경계 확인
 (cd e2e && npm ci && E2E_TARGET=k3d npm test)      # 핵심 흐름
 deploy/backup-check.sh                             # 백업과 복구. DB를 지웠다가 되살린다
+deploy/monitoring-check/run.sh                     # 장애를 내고 알림 확인. OpenTofu도 필요하다
 deploy/k3d.sh down                                 # 끄고 지운다
 ```
 
@@ -82,6 +85,9 @@ kubectl create secret generic auth -n stock-insight --from-env-file=auth.env --d
 ```
 
 - 터널 토큰은 이름공간이 다르다. `tofu output -raw tunnel_token`을 `edge` 이름공간의 Secret `cloudflared`에 `TUNNEL_TOKEN`으로 넣어 잠근다.
+- 관측에 쓰는 Secret 두 개도 이름공간이 다르다. 파일은 각 폴더의 `secret.yaml`에 두고 그 폴더의 `kustomization.yaml`에 더한다.
+  - `monitoring`의 `alloy`: `METRICS_URL`, `METRICS_USER`, `LOGS_URL`, `LOGS_USER`, `TOKEN`. 어디서 얻는지는 [Grafana 설정](../infra/tofu/README.md#알림과-화면)에 있다.
+  - `argocd`의 `argocd-notifications-secret`: `discord-url`(Discord 웹훅 주소).
 - 여는 열쇠는 클러스터에만 있다. 자동으로 새로 만들지 않으므로([ADR-0035](../docs/adr/0035-server-details.md)) 설치한 뒤 한 번 Git 밖에 백업한다. 잃으면 비밀값을 모두 다시 만들어야 한다.
 
 ```bash
@@ -92,13 +98,14 @@ kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-ke
 
 1. [서버를 만든다](../infra/tofu/README.md). 두 대가 `Ready`인지 본다.
 2. `kubectl apply --server-side -k deploy/sealed-secrets`로 비밀값을 푸는 프로그램을 먼저 올리고, 여는 열쇠를 백업한다.
-3. 위의 "운영 비밀값"을 모두 잠가 올리고, `overlays/prod`의 `example.com`을 산 도메인으로 바꾼다. `dev`에 병합한다.
+3. 위의 "운영 비밀값"을 모두 잠가 올리고, `overlays/prod`와 `monitoring/alloy.yaml`의 `example.com`을 산 도메인으로 바꾼다. `dev`에 병합한다.
 4. `prod` 보호 규칙과 GitHub App을 준비하고 `dev` → `prod`를 병합한다([GitHub 작업 규칙](../docs/GITHUB_WORKFLOW.md) 5절). 이미지가 올라가고 버전 PR이 병합된다.
 5. GHCR의 이미지 패키지를 공개로 바꾼다. 처음 올린 이미지는 비공개라 서버가 받지 못한다.
 6. 아래처럼 Argo CD를 설치한다. 나머지는 Argo CD가 올린다.
 7. 첫 백업을 바로 만든다(아래 "백업과 복구"). 그 전까지는 되살릴 것이 없다.
 8. `https://<도메인>`이 열리고, `http://`는 `https://`로 바뀌고, `https://auth.<도메인>/actuator/health`가 404인지 본다.
 9. 버전 PR 하나를 revert해 이전 버전으로 돌아가는지 본다.
+10. [알림 규칙과 화면을 넣고](../infra/tofu/README.md#알림과-화면), `kubectl -n stock-insight scale deployment/insight --replicas 0`으로 잠깐 꺼서 Discord로 알림이 오는지 본다. 4분쯤 걸린다. 받으면 `--replicas 1`로 다시 켠다.
 
 ## 백업과 복구
 
@@ -123,6 +130,13 @@ kubectl -n stock-insight logs postgres-0 -c restore -f
 - 확인이 끝나면 `kubectl -n stock-insight delete configmap postgres-restore`로 지운다. 지우지 않아도 같은 시각으로 두 번 되돌리지는 않는다.
 - 되돌리기 전의 DB는 볼륨의 `before-restore-<시각>` 폴더에 남는다. 디스크를 그만큼 더 쓰므로 필요 없으면 지운다.
 - 되돌린 뒤에는 바로 백업을 한 번 한다.
+
+## 관측과 알림
+
+- 서버마다 뜨는 Alloy가 모든 컨테이너의 로그와 [고른 지표](./monitoring/config.alloy)를 Grafana Cloud로 보낸다. 정한 이유는 [ADR-0038](../docs/adr/0038-observability-details.md)에 있다.
+- 알림 규칙은 [`infra/tofu/grafana/alerts.yaml`](../infra/tofu/grafana/alerts.yaml)에 있다. 새 지표를 쓰는 규칙을 더하면 `monitoring/config.alloy`에서 그 지표를 보내는지 본다.
+- 수집과 메일 알림은 서비스가 남기는 로그의 문장으로 찾는다. 그 문장을 바꾸면 규칙도 고친다.
+- `deploy/monitoring-check/run.sh keep`은 Grafana를 남겨 둔다. `http://localhost:3300`(admin / local-only)에서 화면과 규칙을 볼 수 있다.
 
 ## Argo CD 설치
 

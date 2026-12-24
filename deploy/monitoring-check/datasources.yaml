@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - {
+      name: 지표,
+      uid: grafanacloud-prom,
+      type: prometheus,
+      access: proxy,
+      url: 'http://prometheus:9090',
+    }
+  - {
+      name: 로그,
+      uid: grafanacloud-logs,
+      type: loki,
+      access: proxy,
+      url: 'http://loki:3100',
+    }

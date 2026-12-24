@@ -7,6 +7,13 @@ resources:
   - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
   - applications.yaml
 patches:
+  - path: notifications.yaml
+  # 설치 파일에 든 빈 Secret. 잠근 비밀값(SealedSecret)이 만들게 비켜 준다.
+  - patch: |
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: argocd-notifications-secret }
+      $patch: delete
   # 쓰지 않는 것은 띄우지 않는다. dex는 외부 계정 로그인, applicationset은 앱을 여러 개 찍어 낼 때 쓴다.
   - target:
       kind: Deployment

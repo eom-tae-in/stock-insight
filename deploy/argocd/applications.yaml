@@ -34,6 +34,24 @@ spec:
     automated: { prune: true, selfHeal: true }
     syncOptions: [ServerSideApply=true]
 ---
+# 지표와 로그를 모아 Grafana Cloud로 보낸다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/eom-tae-in/stock-insight.git
+    targetRevision: prod
+    path: deploy/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]
+---
 # Argo CD 자신. 버전을 올릴 때도 PR로 한다
 apiVersion: argoproj.io/v1alpha1
 kind: Application

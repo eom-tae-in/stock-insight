@@ -50,6 +50,7 @@ spec:
               valueFrom: { secretKeyRef: { name: rabbitmq, key: PASSWORD } }
           ports:
             - containerPort: 5672
+            - containerPort: 15692 # 지표
           startupProbe:
             tcpSocket: { port: 5672 }
             periodSeconds: 3

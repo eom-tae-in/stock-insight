@@ -1,0 +1,43 @@
+# 배포 결과를 Discord로 알린다. Discord 주소는 argocd-notifications-secret의 discord-url이다(deploy/README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+data:
+  service.webhook.discord: |
+    url: $discord-url
+    headers:
+      - name: Content-Type
+        value: application/json
+  subscriptions: |
+    - recipients: [discord]
+      triggers: [deployed, sync-failed, degraded]
+  trigger.deployed: |
+    - when: app.status.operationState?.phase == 'Succeeded' and app.status.health.status == 'Healthy'
+      oncePer: app.status.operationState?.syncResult?.revision
+      send: [deployed]
+  trigger.sync-failed: |
+    - when: app.status.operationState?.phase in ['Error', 'Failed']
+      oncePer: app.status.operationState?.syncResult?.revision
+      send: [sync-failed]
+  trigger.degraded: |
+    - when: app.status.health.status == 'Degraded'
+      send: [degraded]
+  template.deployed: |
+    webhook:
+      discord:
+        method: POST
+        body: |
+          {"content": {{ printf "[배포 완료] %s %.7s" .app.metadata.name .app.status.operationState.syncResult.revision | toJson }}}
+  template.sync-failed: |
+    webhook:
+      discord:
+        method: POST
+        body: |
+          {"content": {{ printf "[배포 실패] %s: %.1500s" .app.metadata.name .app.status.operationState.message | toJson }}}
+  template.degraded: |
+    webhook:
+      discord:
+        method: POST
+        body: |
+          {"content": {{ printf "[배포 이상] %s의 상태가 나쁘다. Argo CD에서 빨간 것을 본다" .app.metadata.name | toJson }}}
