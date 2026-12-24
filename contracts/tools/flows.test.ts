@@ -362,6 +362,10 @@ describe('핵심 흐름', () => {
     expect([...operations.keys()].filter(name => !called.has(name))).toEqual([
       'auth.getOpenidConfiguration',
       'analysis.getUsage',
+      'analysis.listPopular',
+      'analysis.getEvidenceDefault',
+      'analysis.setEvidenceDefault',
+      'analysis.clearEvidenceDefault',
       'analysis.listSubscriptionCounts',
       'analysis.listSubscriptions',
     ])

@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation'
+import { HomePage } from '@/components/home/home-page'
 
 export default function Home() {
-  redirect('/stocks')
+  return <HomePage />
 }

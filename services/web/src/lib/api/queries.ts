@@ -18,12 +18,14 @@ import type {
   DiscoveryResults,
   DiscoveryTarget,
   Evidence,
+  EvidenceDefault,
   InterestConditions,
   InterestKey,
   InterestSeries,
   Interval,
   NewCard,
   Pair,
+  Popular,
   PriceSeries,
   Provider,
   Relation,
@@ -282,6 +284,40 @@ export function useEvidence(pair: Pair, conditions: EvidenceConditions) {
     placeholderData: previous => previous,
     retry: (count, error) =>
       count < 2 && !(error instanceof ApiError && error.status < 500),
+  })
+}
+
+/** 근거 보기를 처음 열 때의 조건. 정한 적이 없으면 null이다. */
+export function useEvidenceDefault() {
+  return useQuery({
+    queryKey: ['evidence-default'],
+    queryFn: async ({ signal }) =>
+      (
+        await api<{ evidence_default?: EvidenceDefault }>('/evidence-default', {
+          signal,
+        })
+      ).evidence_default ?? null,
+    staleTime: Infinity,
+  })
+}
+
+/** null이면 정한 것을 지운다. */
+export function useSetEvidenceDefault() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (value: EvidenceDefault | null) =>
+      value
+        ? api<void>('/evidence-default', { method: 'PUT', body: value })
+        : api<void>('/evidence-default', { method: 'DELETE' }),
+    onSuccess: (_, value) => client.setQueryData(['evidence-default'], value),
+  })
+}
+
+export function usePopular() {
+  return useQuery({
+    queryKey: ['popular'],
+    queryFn: ({ signal }) => api<Popular>('/popular', { signal }),
+    staleTime: SERIES_STALE,
   })
 }
 

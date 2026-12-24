@@ -27,7 +27,7 @@ import {
   useInterestSeries,
   usePriceSeries,
 } from '@/lib/api/queries'
-import { detailHref } from '@/lib/detail-view'
+import { cardHref } from '@/lib/detail-view'
 import { cardNames, shortDate } from '@/lib/format'
 import type { Card, Relation } from '@/lib/types'
 import { useChartMode, type ChartMode } from '@/lib/use-chart-mode'
@@ -49,7 +49,7 @@ export function PairCard({
 }) {
   const { ref, seen } = useInView()
   const router = useRouter()
-  const href = hrefOf(card)
+  const href = cardHref(card)
   const [saved, setSaved] = useChartMode()
   const [mode, setMode] = useState<ChartMode | null>(null)
   const { title, counterpart } = cardNames(card)
@@ -219,12 +219,6 @@ export function PairCard({
       </footer>
     </article>
   )
-}
-
-function hrefOf({ collection, stock, keyword }: Card): string {
-  const [base, pair] =
-    collection === 'STOCKS' ? [stock, keyword] : [keyword, stock]
-  return detailHref(collection, base?.series_key ?? '', pair?.series_key)
 }
 
 function Note({ children }: { readonly children: React.ReactNode }) {

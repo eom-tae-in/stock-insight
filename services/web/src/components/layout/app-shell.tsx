@@ -6,6 +6,7 @@ import {
   ChartLine,
   Ellipsis,
   Hash,
+  LayoutDashboard,
   LogOut,
   Moon,
   Search,
@@ -79,7 +80,7 @@ export function AppShell({
 }
 
 const isCurrent = (path: string, href: string) =>
-  path === href || path.startsWith(`${href}/`)
+  path === href || (href !== '/' && path.startsWith(`${href}/`))
 
 function Sidebar({ name }: { readonly name: string }) {
   const keywords = useCards('KEYWORDS')
@@ -90,6 +91,7 @@ function Sidebar({ name }: { readonly name: string }) {
         <Brand />
       </div>
       <nav aria-label="주 메뉴" className="mt-7 flex flex-col gap-0.5">
+        <NavItem href="/" icon={LayoutDashboard} label="홈" />
         <NavItem
           href="/keywords"
           icon={Hash}
@@ -173,6 +175,7 @@ function NavItem({
 }
 
 const TABS = [
+  { href: '/', icon: LayoutDashboard, label: '홈' },
   { href: '/keywords', icon: Hash, label: '내 키워드' },
   { href: '/stocks', icon: ChartLine, label: '내 종목' },
   { href: '/search', icon: Search, label: '검색' },

@@ -13,6 +13,8 @@ const PUBLIC_RESOURCES: ReadonlySet<string> = new Set([
   'collection-requests',
   'discovery-requests',
   'series-views',
+  'popular',
+  'evidence-default',
   'stocks',
   'price-series',
   'interest-keys',

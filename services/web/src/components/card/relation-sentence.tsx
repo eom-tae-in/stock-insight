@@ -5,8 +5,11 @@ import {
   MoveUpRight,
   type LucideIcon,
 } from 'lucide-react'
-import { describeRelation, type RelationView } from '@/lib/relation'
-import type { Relation } from '@/lib/types'
+import {
+  describeRelation,
+  type RelationSummary,
+  type RelationView,
+} from '@/lib/relation'
 import { cn } from '@/lib/utils'
 
 const ICONS: Readonly<
@@ -22,7 +25,7 @@ export function RelationSentence({
   relation,
   className,
 }: {
-  readonly relation: Relation
+  readonly relation: RelationSummary
   readonly className?: string
 }) {
   const { text, direction, label } = describeRelation(relation)

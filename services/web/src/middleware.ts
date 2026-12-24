@@ -7,10 +7,14 @@ const PUBLIC_API_PATHS: ReadonlySet<string> = new Set([
   '/api/auth/oidc/callback',
 ])
 
+/** 로그인하지 않아도 보는 화면. 지어낸 예시만 있고 데이터를 부르지 않는다. */
+const PUBLIC_PAGES: ReadonlySet<string> = new Set(['/intro', '/example'])
+
 /** 로그인하지 않았으면 API에는 401 JSON을 주고, 화면은 로그인으로 보낸다. */
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl
-  if (PUBLIC_API_PATHS.has(pathname)) return NextResponse.next()
+  if (PUBLIC_API_PATHS.has(pathname) || PUBLIC_PAGES.has(pathname))
+    return NextResponse.next()
   const isApi = pathname.startsWith('/api/')
   const isLogin = pathname === '/login'
 
@@ -37,8 +41,11 @@ export async function middleware(request: NextRequest) {
   if (signedIn) return NextResponse.next()
   if (isApi)
     return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 })
+  // 첫 화면은 주소를 바꾸지 않고 소개를 보여 준다.
+  if (pathname === '/')
+    return NextResponse.rewrite(new URL('/intro', request.url))
   const login = new URL('/login', origin)
-  if (pathname !== '/') login.searchParams.set('next', `${pathname}${search}`)
+  login.searchParams.set('next', `${pathname}${search}`)
   return NextResponse.redirect(login)
 }
 
