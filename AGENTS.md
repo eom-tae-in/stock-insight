@@ -89,6 +89,7 @@
 | `services/api-gateway`, `services/auth`, `services/analysis`      | `./gradlew --no-daemon build`, `./gradlew --no-daemon integrationTest`(Docker)                                                       |
 | `services/market-data`, `services/trend-data`, `services/insight` | `go test ./...`, `go test -tags integration ./...`(Docker)                                                                           |
 | 맨 위 (경계)                                                      | `node .github/checks/boundaries.mjs`, `node --test .github/checks/*.test.mjs`                                                        |
+| `infra/tofu/server`                                               | `tofu init -backend=false`, `tofu validate`, `tofu test` ([방법](./infra/tofu/README.md))                                            |
 | `infra/local`                                                     | `docker compose -f infra/local/compose.yaml up --build --wait` 뒤 `infra/local/check.sh`(Docker)                                     |
 | `deploy`                                                          | `kubectl kustomize deploy/overlays/prod \| node .github/checks/manifests.mjs prod`, k3d로 띄우기([방법](./deploy/README.md), Docker) |
 | `e2e`                                                             | 전체를 띄운 뒤 `npm test` ([방법](./e2e/README.md))                                                                                  |

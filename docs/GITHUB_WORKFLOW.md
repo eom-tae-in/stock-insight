@@ -209,7 +209,7 @@ Closes #
 | ③    | `.github/checks/migrations.mjs`                                                                                                                                                 |                          |
 | ④    | ARM 러너에서 [Compose](../infra/local/README.md)로 전체를 띄워 모두 준비되는지 확인하고, 같은 이미지를 [k3d](../deploy/README.md)에 올려 [핵심 흐름 E2E](../e2e/README.md) 실행 |                          |
 | ⑤    | 코드는 `.github/checks/boundaries.mjs`, DB는 `infra/local/check.sh`, 비밀값은 `.github/checks/manifests.mjs`                                                                    |                          |
-| ⑥    | 규격은 `kubeconform`, 우리 규칙은 `.github/checks/manifests.mjs`, 이미지 버전 파일은 `.github/checks/images.mjs`                                                                |                          |
+| ⑥    | 서버 설정은 `tofu test`, 규격은 `kubeconform`, 우리 규칙은 `.github/checks/manifests.mjs`, 이미지 버전 파일은 `.github/checks/images.mjs`                                       |                          |
 
 - 필수 검사 이름은 `all-checks` 하나입니다. 다른 검사가 하나라도 성공이 아니면(취소, 건너뜀 포함) 실패합니다.
 - `dev`에 병합된 뒤에도 같은 검사가 돌아 다음 PR이 쓸 캐시를 만듭니다.

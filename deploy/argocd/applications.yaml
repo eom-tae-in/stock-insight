@@ -16,6 +16,24 @@ spec:
     automated: { prune: true, selfHeal: true }
     syncOptions: [ServerSideApply=true]
 ---
+# 밖에서 들어오는 길(Cloudflare 터널, Traefik)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: edge
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/eom-tae-in/stock-insight.git
+    targetRevision: prod
+    path: deploy/edge
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: edge
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true]
+---
 # Argo CD 자신. 버전을 올릴 때도 PR로 한다
 apiVersion: argoproj.io/v1alpha1
 kind: Application

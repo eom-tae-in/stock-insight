@@ -78,7 +78,7 @@ jobs:
       - name: 쿠버네티스 규격과 우리 규칙
         shell: bash
         run: |
-          for folder in overlays/e2e overlays/prod argocd sealed-secrets; do
+          for folder in overlays/e2e overlays/prod edge argocd sealed-secrets; do
             kubectl kustomize "deploy/$folder" > "$RUNNER_TEMP/rendered.yaml"
             # Argo CD와 Sealed Secrets가 더한 종류는 공개된 규격이 없어 건너뛴다.
             docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary \
@@ -96,6 +96,23 @@ jobs:
             docker manifest inspect "$image" > /dev/null
             echo "있음 $image"
           done
+
+  tofu:
+    needs: scope
+    if: needs.scope.outputs.kind == 'all'
+    name: 서버 설정
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TF_VAR_state_passphrase: only-for-this-test-0000
+      TOFU: docker run --rm -e TF_VAR_state_passphrase -v ${{ github.workspace }}:/repo -w /repo/infra/tofu/server ghcr.io/opentofu/opentofu:1.13.13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 계정 없이 가짜 공급자로 본다. 서버를 만들거나 바꾸지 않는다.
+      - run: $TOFU fmt -check -recursive ..
+      - run: $TOFU init -backend=false -lockfile=readonly
+      - run: $TOFU validate
+      - run: $TOFU test
 
   contracts:
     needs: scope
@@ -274,7 +291,8 @@ jobs:
   all-checks:
     name: all-checks
     if: always()
-    needs: [scope, repository, deploy-config, contracts, web, java, go, stack]
+    needs:
+      [scope, repository, deploy-config, tofu, contracts, web, java, go, stack]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
