@@ -1,4 +1,4 @@
-// insight 서비스. 지금은 상태 확인만 있는 뼈대다.
+// insight 서비스. 관심도와 주가가 같이 움직였는지 계산하고, 데이터가 바뀌면 다시 계산한다.
 package main
 
 import (
@@ -8,9 +8,16 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
+	_ "time/tzdata" // 이미지에 시간대 파일이 없다
 
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/api"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/calculate"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/messaging"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/source"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/store"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -26,19 +33,53 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		return errors.New("DATABASE_URL is required")
+	settings := map[string]string{}
+	for _, name := range []string{
+		"DATABASE_URL", "OIDC_ISSUER", "OIDC_JWKS_URI", "OIDC_TOKEN_URI", "OIDC_CLIENT_SECRET",
+		"RABBITMQ_URL", "MARKET_DATA_URL", "TREND_DATA_URL",
+	} {
+		if settings[name] = os.Getenv(name); settings[name] == "" {
+			return errors.New(name + " is required")
+		}
 	}
-	db, err := pgxpool.New(ctx, url)
+	db, err := pgxpool.New(ctx, settings["DATABASE_URL"])
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 
+	data := &store.Store{DB: db}
+	client := &source.Client{
+		MarketData: settings["MARKET_DATA_URL"],
+		TrendData:  settings["TREND_DATA_URL"],
+		HTTP:       source.NewHTTPClient(ctx, settings["OIDC_TOKEN_URI"], settings["OIDC_CLIENT_SECRET"]),
+	}
+	worker := calculate.NewWorker(data, client, time.Now)
+	messenger := &messaging.Messenger{
+		URL:       settings["RABBITMQ_URL"],
+		Store:     data,
+		Now:       time.Now,
+		Changed:   worker.Wake,
+		RetryWait: 5 * time.Second,
+	}
+	mux := routes(db.Ping)
+	(&api.API{
+		Store:  data,
+		Source: client,
+		Auth:   api.NewAuth(ctx, settings["OIDC_ISSUER"], settings["OIDC_JWKS_URI"]),
+		Now:    time.Now,
+		Wake:   worker.Wake,
+	}).Routes(mux)
+
+	var background sync.WaitGroup
+	background.Go(func() { worker.Run(ctx) })
+	background.Go(func() { messenger.Run(ctx) })
+	defer background.Wait()
+	defer stop()
+
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           routes(db.Ping),
+		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	failed := make(chan error, 1)
@@ -56,7 +97,7 @@ func run() error {
 }
 
 // routes는 ping으로 DB에 닿는지 확인한다. DB가 멈춰도 살아 있다는 신호(livez)는 유지한다.
-func routes(ping func(context.Context) error) http.Handler {
+func routes(ping func(context.Context) error) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

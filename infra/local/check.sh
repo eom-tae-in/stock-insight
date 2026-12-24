@@ -22,7 +22,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/cards
 if [ "$code" = 401 ]; then report 통과 "토큰 없는 요청은 401"; else report 실패 "토큰 없는 요청이 $code"; fi
 
 queues=$(docker compose -f compose.yaml exec -T rabbitmq rabbitmqctl -q list_queues name consumers)
-for service in market-data trend-data; do
+for service in market-data trend-data insight; do
   consumers=$(echo "$queues" | awk -v name="$service" '$1 == name { print $2 }')
   if [ "$consumers" = 1 ]; then report 통과 "$service가 이벤트를 받는 중"; else report 실패 "$service 큐의 소비자가 ${consumers:-없음}"; fi
 done

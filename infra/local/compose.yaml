@@ -245,9 +245,18 @@ services:
     build: ../../services/insight
     environment:
       DATABASE_URL: postgres://insight:${INSIGHT_DB_PASSWORD:-local-insight}@postgres:5432/insight
+      OIDC_ISSUER: http://localhost:8081
+      OIDC_JWKS_URI: http://auth:8080/oauth2/jwks
+      OIDC_TOKEN_URI: http://auth:8080/oauth2/token
+      OIDC_CLIENT_SECRET: local-insight
+      RABBITMQ_URL: amqp://stock-insight:${RABBITMQ_PASSWORD:-local-only}@rabbitmq:5672
+      MARKET_DATA_URL: http://market-data:8080
+      TREND_DATA_URL: http://trend-data:8080
     depends_on:
       insight-migrate:
         condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
     healthcheck: *go-health
 
   api-gateway:
