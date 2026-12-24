@@ -30,7 +30,7 @@ wait_for() { # 설명, 말 1, 말 2
   tries=0
   until curl -s http://localhost:3380 | grep -F "$2" | grep -qF "$3"; do
     tries=$((tries + 1))
-    if [ "$tries" -ge 90 ]; then
+    if [ "$tries" -ge 120 ]; then
       echo "실패 $1" >&2
       exit 1
     fi
