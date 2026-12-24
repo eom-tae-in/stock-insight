@@ -9,8 +9,8 @@
 ```mermaid
 flowchart LR
   U[브라우저] --> CF[Cloudflare]
-  CF --> W[web<br/>화면, 세션]
-  CF --> AU[auth<br/>소셜 로그인, 토큰]
+  CF -- 터널 --> W[web<br/>화면, 세션]
+  CF -- 터널 --> AU[auth<br/>소셜 로그인, 토큰]
   W -- 토큰 받기 --> AU
   W --> G[api-gateway<br/>토큰 검증, 속도 제한]
   G -- 내 계정 --> AU
@@ -25,6 +25,7 @@ flowchart LR
 ```
 
 - `web`은 세션을 Redis에 두고 브라우저에는 쿠키만 준다. 브라우저의 API 요청은 `web`이 토큰을 붙여 `api-gateway`로 넘긴다. 차트 데이터는 `market-data`와 `trend-data`에서 받아 화면에서 겹친다.
+- 서버의 웹 포트는 열지 않는다. 서버 안의 `cloudflared`가 Cloudflare로 먼저 연결하고 요청은 그 연결로 들어온다. [ADR-0035](../adr/0035-server-details.md)
 - PostgreSQL은 한 대이고 `auth`, `analysis`, `market-data`, `trend-data`, `insight`가 각자 DB와 계정을 쓴다. 서로의 DB를 읽지 않는다.
 - Redis는 세션, 요청 속도 제한, 짧은 조회 캐시에 쓴다. 없어지면 다시 만들 수 있는 것만 둔다.
 

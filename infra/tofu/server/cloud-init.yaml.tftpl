@@ -1,0 +1,47 @@
+#cloud-config
+# 서버를 처음 켤 때 한 번 실행된다. 방화벽을 k3s에 맞추고 k3s를 설치한다.
+hostname: ${name}
+write_files:
+  - path: /etc/rancher/k3s/config.yaml
+    permissions: '0600'
+    content: |
+      node-name: ${name}
+      node-ip: ${ip}
+%{ if role == "server" ~}
+      token: ${server_token}
+      agent-token: ${agent_token}
+      secrets-encryption: true
+      disable: [servicelb]
+      kubelet-arg: [system-reserved=memory=1Gi]
+%{ else ~}
+      server: https://${main_ip}:6443
+      token: ${agent_token}
+      kubelet-arg: [system-reserved=memory=300Mi]
+%{ endif ~}
+  # 보안 업데이트에 재시작이 필요하면 새벽에 한 대씩 한다. 서버의 시각은 UTC다.
+  - path: /etc/apt/apt.conf.d/52-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "${reboot}";
+  # 파드가 서버의 메타데이터(k3s 토큰이 있다)를 읽지 못하게 한다. 같은 주소의 DNS만 쓴다.
+  - path: /etc/iptables/pods.v4
+    content: |
+      *raw
+      -A PREROUTING -s 10.42.0.0/16 -d 169.254.0.0/16 -p udp --dport 53 -j ACCEPT
+      -A PREROUTING -s 10.42.0.0/16 -d 169.254.0.0/16 -p tcp --dport 53 -j ACCEPT
+      -A PREROUTING -s 10.42.0.0/16 -d 169.254.0.0/16 -j DROP
+      COMMIT
+  - path: /opt/install-k3s.sh
+    permissions: '0700'
+    content: |
+      #!/bin/sh
+      set -eu
+      # Oracle의 우분투는 SSH 말고 모두 막아 두 서버가 통신하지 못한다. 밖에서 오는 것은 OCI 보안 목록이 막는다.
+      sed -i '/-j REJECT --reject-with icmp-host-prohibited/d' /etc/iptables/rules.v4
+      cat /etc/iptables/pods.v4 >> /etc/iptables/rules.v4
+      iptables-restore < /etc/iptables/rules.v4
+      curl -fsSL --retry 10 --retry-all-errors -o /opt/k3s-install.sh \
+        "https://raw.githubusercontent.com/k3s-io/k3s/${urlencode(k3s_version)}/install.sh"
+      INSTALL_K3S_VERSION='${k3s_version}' INSTALL_K3S_EXEC='${role}' sh /opt/k3s-install.sh
+runcmd:
+  - /opt/install-k3s.sh
