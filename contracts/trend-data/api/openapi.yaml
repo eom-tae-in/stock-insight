@@ -338,6 +338,8 @@ components:
           $ref: '#/components/schemas/Provider'
         keyword:
           type: string
+        conditions:
+          $ref: '#/components/schemas/InterestConditions'
         interval:
           $ref: '#/components/schemas/Interval'
         resolution:
@@ -378,6 +380,28 @@ components:
           description: 수집이 빠진 구간
           items:
             $ref: '#/components/schemas/DateRange'
+    InterestConditions:
+      type: object
+      description: 키를 만든 조건. 부르는 쪽은 키를 읽지 않으므로 따로 준다. 늘 온다
+      properties:
+        device:
+          type: string
+          enum: [all, pc, mo]
+          description: 네이버만
+        gender:
+          type: string
+          enum: [all, m, f]
+          description: 네이버만
+        ages:
+          type: array
+          description: 네이버만. 전체면 없다
+          items:
+            type: string
+            enum: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
+        geo:
+          type: string
+          enum: [WW, US, CA, GB, DE, FR, IT, JP, KR]
+          description: Google만
     InterestPoint:
       type: object
       description: 아직 끝나지 않은 주와 달은 없다. `covers`는 값이 실제로 나타내는 날짜다. Google 주는 일~토라 월요일 이름표와 다르며, 툴팁의 "10/4~10/10"에 쓴다

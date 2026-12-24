@@ -1,293 +1,223 @@
 'use client'
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import type { ReactNode } from 'react'
 import {
-  ArrowLeft,
-  CalendarDays,
-  ChevronRight,
+  ChartLine,
+  Ellipsis,
   Hash,
-  LayoutDashboard,
-  ChartCandlestick,
+  LogOut,
+  Moon,
   Search,
-  Plus,
-  ShieldCheck,
+  Sun,
+  UserRound,
+  type LucideIcon,
 } from 'lucide-react'
+import { useTheme } from 'next-themes'
+import { useCards } from '@/lib/api/queries'
 import { cn } from '@/lib/utils'
-import {
-  shellRoute,
-  type ShellData,
-  type AccountProfile,
-} from '@/lib/app-shell'
-import { useStockOrder } from '@/hooks/use-stock-order'
-import { ChangeText } from '@/components/shared/change-badge'
-import { StatusBadge } from '@/components/shared/status-badge'
-import { Kbd } from '@/components/shared/kbd'
-import { ThemeToggle } from '@/components/shared/theme-toggle'
+import { SearchDialog } from '@/components/search/search-dialog'
 import { Button } from '@/components/ui/button'
-import { UserMenu } from '@/components/auth/user-menu'
-import { ShellContext } from './shell-context'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Brand } from './brand'
+import { MobileTitle, TitleProvider, TopbarTitle } from './page-title'
 
-const navigation = [
-  { href: '/', label: '홈', icon: LayoutDashboard },
-  { href: '/stock-analysis', label: '종목 분석', icon: ChartCandlestick },
-  { href: '/keyword-analysis', label: '키워드 분석', icon: Hash },
-] as const
-const focus =
-  'focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
+const LOGOUT_FORM = 'logout-form'
 
 export function AppShell({
-  data,
-  profile,
+  name,
+  csrf,
   children,
-  pathnameOverride,
 }: {
-  readonly data: ShellData
-  readonly profile: AccountProfile
+  readonly name: string
+  readonly csrf: string
   readonly children: ReactNode
-  readonly pathnameOverride?: string
 }) {
-  const pathname = usePathname()
-  const path = pathnameOverride ?? pathname
-  const route = shellRoute(path, data)
-  const { ordered } = useStockOrder(data.stocks)
-  const active = (href: string) =>
-    href === '/'
-      ? path === '/'
-      : path.startsWith(href) ||
-        (href === '/keyword-analysis' && path.startsWith('/keywords/'))
-  const items = data.isAdmin
-    ? [
-        ...navigation,
-        { href: '/admin', label: '운영 대시보드', icon: ShieldCheck },
-      ]
-    : navigation
   return (
-    <ShellContext value={data}>
-      <div className="min-h-dvh">
-        <a
-          href="#app-content"
-          className="bg-card focus-visible:ring-ring sr-only fixed top-2 left-2 z-50 rounded-md p-3 focus:not-sr-only focus:ring-2"
-        >
-          본문으로 이동
-        </a>
-        <aside
-          aria-label="사이드바"
-          className="bg-card border-border-subtle fixed inset-y-0 left-0 hidden w-60 flex-col gap-6 overflow-y-auto border-r px-4 py-5 lg:flex"
-        >
-          <div className="px-2">
-            <Brand />
-          </div>
-          <nav aria-label="주 내비게이션" className="space-y-0.5">
-            {items.map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active(href) ? 'page' : undefined}
-                className={cn(
-                  'hover:bg-surface-raised flex h-[38px] items-center gap-2.5 rounded-md px-3 text-sm',
-                  focus,
-                  active(href)
-                    ? 'bg-brand-subtle text-brand-text font-semibold'
-                    : 'text-text-secondary'
-                )}
-              >
-                <Icon aria-hidden className="size-5" />
-                <span className="flex-1">{label}</span>
-                {href === '/stock-analysis' || href === '/keyword-analysis' ? (
-                  <span className="text-tertiary text-xs tabular-nums">
-                    {href === '/stock-analysis'
-                      ? data.stocks.length
-                      : data.keywords.length}
-                  </span>
-                ) : null}
-              </Link>
-            ))}
-          </nav>
-          <section aria-label="관심 종목" className="space-y-0.5">
-            <div className="flex items-center justify-between px-3">
-              <h2 className="text-tertiary text-xs font-semibold">관심 종목</h2>
-              <Link
-                href="/search"
-                aria-label="관심 종목 추가"
-                className={cn(
-                  'text-text-secondary hover:bg-surface-raised flex size-9 items-center justify-center rounded-md',
-                  focus
-                )}
-              >
-                <Plus aria-hidden className="size-4" />
-              </Link>
+    <TitleProvider>
+      <a
+        href="#main"
+        className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        본문으로 바로 가기
+      </a>
+      <div className="flex min-h-dvh">
+        <Sidebar name={name} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="bg-background/95 border-border-subtle sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b px-8 max-md:h-[52px] max-md:px-4">
+            <div className="min-w-0 max-md:hidden">
+              <TopbarTitle />
             </div>
-            {ordered.slice(0, 5).map(stock => (
-              <Link
-                key={stock.id}
-                href={`/stock-analysis/${stock.id}`}
-                className={cn(
-                  'hover:bg-surface-raised rounded-control relative flex h-8 items-center gap-2 px-3 text-[13px]',
-                  focus
-                )}
-              >
-                <span className="text-text-secondary flex-1 pl-3">
-                  {stock.ticker}
-                </span>
-                <ChangeText
-                  value={stock.change}
-                  className="before:absolute before:top-1/2 before:left-3 before:size-1.5 before:-translate-y-1/2 before:rounded-full before:bg-current"
-                  aria-label={`${stock.ticker} 주간 등락`}
-                />
-              </Link>
-            ))}
-            {ordered.length === 0 && (
-              <p className="text-tertiary px-3 py-2 text-xs">
-                저장한 종목이 없어요.
-              </p>
-            )}
-            <Link
-              href="/stock-analysis"
-              className={cn(
-                'text-text-secondary flex min-h-8 items-center gap-1 rounded-md px-3 text-xs',
-                focus
-              )}
-            >
-              관심 종목 {data.stocks.length}개 모두 보기
-              <ChevronRight aria-hidden className="size-3" />
-            </Link>
-          </section>
-          <div className="mt-auto space-y-4">
-            <section
-              aria-label="데이터 기준"
-              className="bg-surface-raised rounded-panel space-y-2 p-3 text-xs"
-            >
-              <h2 className="text-tertiary flex items-center gap-1.5">
-                <CalendarDays aria-hidden className="size-4" />
-                데이터 기준
-              </h2>
-              <p className="text-sm font-semibold">{data.week}</p>
-              <p className="text-tertiary">{data.weekRange} · 완료 주 기준</p>
-              <p className="text-tertiary">다음 주차 반영: {data.nextWeek}</p>
-              {data.staleCount > 0 && (
-                <StatusBadge tone="warning" dot>
-                  2주 이상 미갱신 {data.staleCount}건
-                </StatusBadge>
-              )}
-            </section>
-            <UserMenu initialProfile={profile} mode="profile" />
-          </div>
-        </aside>
-        <div className="lg:pl-60">
-          <header className="bg-background border-border-subtle sticky top-0 z-30 flex h-[52px] items-center gap-3 border-b px-4 lg:h-16 lg:px-8">
-            <div className="hidden min-w-0 flex-1 items-center gap-1.5 text-[13px] lg:flex">
-              <Link
-                href={route.href}
-                className={cn('text-tertiary rounded-sm', focus)}
-              >
-                {route.parent}
-              </Link>
-              <ChevronRight aria-hidden className="text-tertiary size-3.5" />
-              <span className="truncate text-sm font-semibold">
-                {route.title}
-              </span>
+            <div className="min-w-0 md:hidden">
+              <MobileTitle fallback={<Brand />} />
             </div>
-            <div className="flex min-w-0 flex-1 items-center lg:hidden">
-              {route.detail ? (
-                <>
-                  <Link
-                    href={route.href}
-                    aria-label="뒤로가기"
-                    className={cn(
-                      'flex size-11 items-center justify-center rounded-md',
-                      focus
-                    )}
-                  >
-                    <ArrowLeft aria-hidden className="size-5" />
-                  </Link>
-                  <span className="pointer-events-none absolute left-1/2 max-w-[calc(100%-144px)] -translate-x-1/2 truncate text-center text-sm font-semibold">
-                    {route.title}
-                  </span>
-                </>
-              ) : (
-                <Brand />
-              )}
+            <div className="flex items-center gap-3">
+              <SearchDialog />
+              <ThemeToggle />
             </div>
-            <Link
-              href="/search"
-              aria-label="종목, 티커, 키워드 검색"
-              className={cn(
-                'bg-surface-raised text-tertiary hover:border-border-strong hidden h-[38px] w-[360px] items-center gap-2 rounded-md border px-3 text-[13px] lg:flex',
-                focus
-              )}
-            >
-              <Search aria-hidden className="size-4" />
-              <span className="flex-1">종목, 티커, 키워드 검색</span>
-              <Kbd>⌘K</Kbd>
-            </Link>
-            <Link
-              href="/search"
-              aria-label="검색"
-              className={cn(
-                'text-text-secondary size-11 items-center justify-center rounded-md lg:hidden',
-                route.detail ? 'hidden' : 'flex',
-                focus
-              )}
-            >
-              <Search aria-hidden className="size-5" />
-            </Link>
-            <ThemeToggle className="lg:size-9" />
-            <Button
-              asChild
-              variant="secondary"
-              className="hidden lg:inline-flex"
-            >
-              <Link href="/keyword-analysis/new">
-                <Plus aria-hidden />새 분석
-              </Link>
-            </Button>
           </header>
           <main
-            id="app-content"
+            id="main"
             tabIndex={-1}
-            className="min-w-0 px-4 pt-7 pb-[calc(110px+env(safe-area-inset-bottom))] lg:px-8 lg:pb-12"
+            className="mx-auto w-full max-w-[1360px] flex-1 px-8 py-7 outline-none max-md:px-4 max-md:pt-5 max-md:pb-28"
           >
             {children}
           </main>
         </div>
-        <nav
-          aria-label="모바일 내비게이션"
-          className="bg-card border-border-subtle fixed inset-x-0 bottom-0 z-30 grid h-[86px] grid-cols-5 items-start border-t px-2 pt-3 pb-[env(safe-area-inset-bottom)] lg:hidden"
-        >
-          {navigation.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active(href) ? 'page' : undefined}
-              className={cn(
-                'flex min-h-11 flex-col items-center gap-1 rounded-md px-2 text-xs',
-                focus,
-                active(href) ? 'text-brand-text' : 'text-text-secondary'
-              )}
-            >
-              <Icon aria-hidden className="size-5" />
-              {label === '종목 분석'
-                ? '종목'
-                : label === '키워드 분석'
-                  ? '키워드'
-                  : label}
-            </Link>
-          ))}
+      </div>
+      <TabBar />
+      <form id={LOGOUT_FORM} action="/api/auth/oidc/logout" method="post">
+        <input type="hidden" name="csrf" value={csrf} />
+      </form>
+    </TitleProvider>
+  )
+}
+
+const isCurrent = (path: string, href: string) =>
+  path === href || path.startsWith(`${href}/`)
+
+function Sidebar({ name }: { readonly name: string }) {
+  const keywords = useCards('KEYWORDS')
+  const stocks = useCards('STOCKS')
+  return (
+    <aside className="bg-sidebar border-border-subtle sticky top-0 flex h-dvh w-60 shrink-0 flex-col border-r px-4 py-[22px] max-md:hidden">
+      <div className="px-2">
+        <Brand />
+      </div>
+      <nav aria-label="주 메뉴" className="mt-7 flex flex-col gap-0.5">
+        <NavItem
+          href="/keywords"
+          icon={Hash}
+          count={keywords.data?.length}
+          label="내 키워드"
+        />
+        <NavItem
+          href="/stocks"
+          icon={ChartLine}
+          count={stocks.data?.length}
+          label="내 종목"
+        />
+      </nav>
+      <div className="mt-auto flex items-center gap-2.5 px-2">
+        <Avatar name={name} />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
+          {name}
+        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="계정 메뉴">
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="top" className="w-40">
+            <DropdownMenuItem asChild>
+              <button type="submit" form={LOGOUT_FORM} className="w-full">
+                <LogOut /> 로그아웃
+              </button>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </aside>
+  )
+}
+
+export function Avatar({ name }: { readonly name: string }) {
+  return (
+    <span
+      aria-hidden
+      className="bg-brand-subtle text-brand-text flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+    >
+      {[...name][0]?.toUpperCase()}
+    </span>
+  )
+}
+
+function NavItem({
+  href,
+  icon: Icon,
+  label,
+  count,
+}: {
+  readonly href: string
+  readonly icon: LucideIcon
+  readonly label: string
+  readonly count?: number
+}) {
+  const current = isCurrent(usePathname(), href)
+  return (
+    <Link
+      href={href}
+      aria-current={current ? 'page' : undefined}
+      className={cn(
+        'flex h-[38px] items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
+        current
+          ? 'bg-brand-subtle text-brand-text'
+          : 'text-text-secondary hover:bg-surface-raised'
+      )}
+    >
+      <Icon aria-hidden className="size-[18px]" />
+      <span className="flex-1">{label}</span>
+      {count !== undefined && (
+        <span className="text-xs tabular-nums" aria-label={`${count}개`}>
+          {count}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+const TABS = [
+  { href: '/keywords', icon: Hash, label: '내 키워드' },
+  { href: '/stocks', icon: ChartLine, label: '내 종목' },
+  { href: '/search', icon: Search, label: '검색' },
+  { href: '/me', icon: UserRound, label: '내 정보' },
+] as const
+
+function TabBar() {
+  const path = usePathname()
+  return (
+    <nav
+      aria-label="주 메뉴"
+      className="bg-card border-border-subtle fixed inset-x-0 bottom-0 z-30 flex border-t pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {TABS.map(({ href, icon: Icon, label }) => {
+        const current = isCurrent(path, href)
+        return (
           <Link
-            href="/search"
+            key={href}
+            href={href}
+            aria-current={current ? 'page' : undefined}
             className={cn(
-              'text-text-secondary flex min-h-11 flex-col items-center gap-1 rounded-md px-2 text-xs',
-              focus
+              'flex h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium',
+              current ? 'text-brand-text' : 'text-text-tertiary'
             )}
           >
-            <Search aria-hidden className="size-5" />
-            검색
+            <Icon aria-hidden className="size-5" />
+            {label}
           </Link>
-          <UserMenu initialProfile={profile} mode="mobile" />
-        </nav>
-      </div>
-    </ShellContext>
+        )
+      })}
+    </nav>
+  )
+}
+
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme()
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="밝은 화면과 어두운 화면 바꾸기"
+      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+    >
+      <Sun className="dark:hidden" />
+      <Moon className="hidden dark:block" />
+    </Button>
   )
 }

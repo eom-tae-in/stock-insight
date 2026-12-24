@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { compose, sql, User } from './support'
 
-// 카드를 저장하고 지운 것이 수집 서비스까지 빠짐없이 가는지 본다. 화면은 5-A에서 만들므로 api-gateway를 바로 부른다.
+// 카드를 저장하고 지운 것이 수집 서비스까지 빠짐없이 가는지 본다. 화면을 거치지 않고 api-gateway를 바로 부른다.
 // RabbitMQ를 멈추고 DB를 들여다보므로 로컬과 자동 검사에서만 쓴다.
 
 /** 수집 서비스가 아는 구독. "키 활성 버전" */

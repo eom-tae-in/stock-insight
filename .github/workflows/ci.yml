@@ -101,8 +101,6 @@ jobs:
         run: npm run gen:api && git diff --exit-code -- src/server/api
       - run: npm run check
       - run: npm run build
-        env:
-          WEB_AUTH_MODE: oidc # 옛 Supabase 자격 증명 없이 빌드한다
 
   java:
     name: ${{ matrix.service }}

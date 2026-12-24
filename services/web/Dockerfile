@@ -1,7 +1,7 @@
-# 로그인 방식은 빌드할 때 정해진다. 새 구조는 oidc만 쓴다.
+# 환경 변수는 빌드할 때 필요 없고 실행할 때 읽는다.
 FROM node:24-slim AS build
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1 WEB_AUTH_MODE=oidc
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
@@ -13,7 +13,7 @@ RUN npm run build \
 
 FROM node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 WEB_AUTH_MODE=oidc
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=node:node /app/package.json /app/next.config.ts ./
 COPY --from=build --chown=node:node /app/node_modules node_modules
 COPY --from=build --chown=node:node /app/public public

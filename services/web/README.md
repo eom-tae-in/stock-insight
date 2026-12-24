@@ -1,26 +1,22 @@
 # web
 
-화면과 브라우저 세션을 맡는다. **지금은 옛 앱(Next.js + Supabase)이 들어 있다.** 로드맵 5-A에서 새 화면으로 바꾸고 옛 코드를 지운다.
+화면과 브라우저 세션을 맡는다. Next.js(App Router)로 만든다.
 
 ## 다른 서비스와의 관계
 
-- 새 구조에서는 `api-gateway`로만 데이터를 받고, 로그인은 `auth`에 맡긴다.
-- 지금의 옛 앱은 다른 서비스를 쓰지 않고 Supabase, Upstash Redis, Yahoo Finance에 직접 연결한다.
-- `WEB_AUTH_MODE=oidc`로 켜면 `auth`로 로그인한다(`src/server/oidc/`). 로그인한 뒤 볼 수 있는 화면은 아직 `/trends-jobs`뿐이고, 옛 저장 API는 501을 준다. 순서는 [로그인 길라잡이](../../docs/LOGIN_GUIDE.md)에 있다.
+- 데이터는 `api-gateway`로만 주고받는다. 브라우저가 `/api/v1/…`을 부르면 세션의 토큰을 붙여 넘긴다.
+- 로그인은 `auth`에 맡긴다. 순서는 [로그인 길라잡이](../../docs/LOGIN_GUIDE.md)에 있다.
+- 세션은 Redis에 둔다.
 
 ## 실행
 
-Node.js 24 이상을 쓴다. 이 폴더에서 실행한다.
+전체를 한 번에 띄우는 것이 가장 쉽다([로컬 실행](../../infra/local/README.md)). 이 서비스만 고치며 볼 때는 다른 서비스를 띄운 뒤 이 폴더에서 실행한다. Node.js 24 이상을 쓴다.
 
 ```bash
 npm ci
-cp .env.example .env.local   # 실제 값 입력. 커밋하지 않는다
+cp .env.example .env.local   # 값을 채운다. 커밋하지 않는다
 npm run dev
 ```
-
-필요한 값은 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`이고, 빌드할 때는 `PYTRENDS_INTERNAL_SECRET`도 필요하다. Google 관심도를 받던 Python 함수는 지웠으므로 **관심도 새로 조회는 동작하지 않는다.** 새 관심도 수집은 `trend-data`가 맡는다.
-
-`WEB_AUTH_MODE=oidc`일 때 필요한 값은 아래와 같다.
 
 | 환경 변수                                             | 내용                                                       |
 | ----------------------------------------------------- | ---------------------------------------------------------- |
@@ -32,24 +28,26 @@ npm run dev
 | `WEB_SESSION_REDIS_URL`, `WEB_SESSION_ENCRYPTION_KEY` | 세션을 둘 Redis와 세션을 잠그는 열쇠(16진수 64자리)        |
 | `OIDC_ALLOW_LOCAL_HTTP`                               | `true`면 localhost에서 http를 허용한다                     |
 
+빌드할 때는 환경 변수가 필요 없다.
+
 ## 검사
 
-| 명령                       | 확인하는 것                                               |
-| -------------------------- | --------------------------------------------------------- |
-| `npm run check`            | 타입, 린트, 단위 검사. `redis-server` 필요                |
-| `npm run build`            | 운영 빌드                                                 |
-| `npm run test:integration` | DB 통합 검사. Docker 필요                                 |
-| `npm run test:e2e`         | 옛 앱의 브라우저 검사. 계정 필요                          |
-| `npm run gen:api`          | 약속서로 `src/server/api/`를 다시 만든다. 결과를 커밋한다 |
-| `npm run test:web-oidc`    | 가짜 로그인 서버와 Redis로 확인하는 OIDC 세션 검사        |
+| 명령              | 확인하는 것                                               |
+| ----------------- | --------------------------------------------------------- |
+| `npm run check`   | 타입, 린트, 단위 검사. `redis-server` 필요                |
+| `npm run build`   | 운영 빌드                                                 |
+| `npm run gen:api` | 약속서로 `src/server/api/`를 다시 만든다. 결과를 커밋한다 |
 
-`test:web-oidc`는 먼저 `WEB_AUTH_MODE=oidc npm run build`로 만든 빌드가 있어야 한다. 모드가 빌드할 때 정해지기 때문이다. Redis와 Chrome도 필요하다.
-
-포맷은 저장소 맨 위에서 `npm run format:check`로 검사한다.
+브라우저 검사는 [`e2e`](../../e2e/README.md)에 있다.
 
 ## 폴더
 
-- `src/`, `public/`, `tests/`: 옛 앱의 화면, 서버 기능, 검사
-- `migrations/`: 옛 Supabase DB의 변경 기록
+| 폴더             | 내용                                                   |
+| ---------------- | ------------------------------------------------------ |
+| `src/app`        | 페이지와 `/api`. 로그인한 뒤의 페이지는 `(app)`에 있다 |
+| `src/server`     | 세션, 로그인, `api-gateway` 연결, 생성한 API 타입      |
+| `src/lib`        | API 부르기, 문장과 숫자 표시, 기간                     |
+| `src/components` | 화면. `ui`는 공통 부품, `chart`는 차트                 |
+| `tests/fixtures` | 단위 검사가 쓰는 가짜 로그인 서버와 Redis              |
 
-옛 코드의 설명은 [docs/legacy](../../docs/legacy/README.md), 새 화면의 기준은 [화면 명세](../../docs/UI_SPEC.md)에 있다.
+화면의 기준은 [화면 명세](../../docs/UI_SPEC.md), 만들며 정한 것은 [ADR-0032](../../docs/adr/0032-web-screen-details.md)에 있다.

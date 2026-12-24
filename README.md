@@ -7,7 +7,7 @@
 [기존 서비스 열기](https://stock-insight-xi.vercel.app/) · [Figma 디자인](https://www.figma.com/design/WEmeHbbzBqEfBxez9dMk9o) · [새 요구사항](./docs/PRD.md) · [결정 기록](./docs/adr/README.md)
 
 > **버전 안내** — 데모는 `prod`의 기존 Next.js·Supabase·Vercel 버전입니다(로그인 필요).
-> `services/web`의 코드도 아직 옛 앱입니다. 아래 새 기능과 새 구조는 설계를 마친 상태이며 구현 전입니다.
+> `dev`에서는 옛 코드를 모두 지우고 새 구조로 만들고 있습니다. 아직 배포하지 않았고 지어낸 데이터로만 확인했습니다.
 
 [기존 구현](#기존-요구사항으로-구현한-것) · [사용자](#누구를-위해-새로-만드나요) · [새 제품](#무엇이-달라지나요) · [새 구조](#구조는-왜-어떻게-바꾸나요) · [진행 상태](#어디까지-진행했나요) · [실행 방법](#로컬-실행과-검증)
 
@@ -32,7 +32,7 @@ StockInsight는 **조회 → 비교 → 저장 → 같은 조건으로 다시 �
 
 기존 기술은 **Next.js 15 · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui · Recharts**,
 **Supabase Auth/PostgreSQL**, **Upstash Redis REST**, **Yahoo Finance · pytrends**입니다.
-기존 API와 데이터 흐름은 [TRD](./docs/legacy/TRD.md)에 정리했습니다.
+기존 코드와 문서는 [커밋 b4557a8](https://github.com/eom-tae-in/stock-insight/tree/b4557a8/services/web)에 있습니다.
 위 표는 구현 기능 설명이며 현재 배포의 모든 기능을 재검증했다는 의미는 아닙니다.
 
 ## 누구를 위해 새로 만드나요?
@@ -60,13 +60,20 @@ StockInsight는 **조회 → 비교 → 저장 → 같은 조건으로 다시 �
 
 <img src="./docs/assets/readme/home-desktop.png" alt="새 홈 디자인. 이번 주에 달라진 카드 세 장과 요즘 많이 보는 키워드와 종목" width="80%"> <img src="./docs/assets/readme/detail-mobile.png" alt="새 모바일 상세 디자인. 관계 문장과 주가·관심도를 겹친 차트" width="16%">
 
-_Figma 디자인이며 아직 만들지 않은 화면입니다. 수치는 예시입니다._
+_Figma 디자인입니다. 두 화면은 아직 만드는 중이고 수치는 예시입니다._
 
 ## 구조는 왜, 어떻게 바꾸나요?
 
 ### 기존 구조 — 웹에서 조회·계산·저장까지 연결
 
-![기존 구조. 사용자 요청을 Next.js가 처리하고 Supabase 인증·DB, Redis 캐시, Yahoo Finance와 Python Trends 함수에 연결](./docs/assets/readme/architecture-legacy.svg)
+```mermaid
+flowchart LR
+  U[브라우저] --> N[Next.js<br/>화면, API, 계산]
+  N --> S[(Supabase<br/>인증, DB)]
+  N --> R[(Redis<br/>캐시)]
+  N --> Y[Yahoo Finance]
+  N --> P[Python 함수<br/>Google Trends]
+```
 
 빠르게 기능을 구현할 수 있는 구조로 시작했습니다. 다만 외부 수집의 지연·요청 제한을 웹 요청 안에서 다루고,
 인증·저장·분석·공급자 연결이 웹 런타임에 모여 있습니다. 고도화에서는 이 책임을 명시적으로 나눕니다.
@@ -108,7 +115,7 @@ MSA와 인프라를 실제로 운영해 보는 것도 이 프로젝트의 목적
 ```text
 stock-insight/
 ├── services/
-│   ├── web/          # 옛 Next.js 앱. 5-A에서 새 화면으로 바꾸고 옛 코드를 지움
+│   ├── web/          # Next.js. 화면과 브라우저 세션
 │   ├── api-gateway/  # Java. 토큰 검증, 서비스 연결, 요청 수 제한
 │   ├── auth/         # Java. 소셜 로그인과 토큰 발급
 │   ├── analysis/
@@ -117,20 +124,20 @@ stock-insight/
 │   └── insight/
 ├── contracts/        # 서비스의 API·이벤트 약속서와 지표 정답 데이터
 ├── infra/            # 로컬에서 전체를 띄우는 Compose, DB와 계정을 만드는 파일
-├── e2e/              # 핵심 흐름 E2E 자리. 아직 만들지 않음
-└── docs/             # 새 제품의 기준 문서. 옛 기록은 docs/legacy에만 있음
+├── e2e/              # 전체를 띄워 핵심 흐름을 확인하는 검사
+└── docs/             # 새 제품의 기준 문서
 ```
 
-옛 코드는 `services/web`에만 있고 다른 폴더는 그 코드를 쓰지 않습니다. 폴더를 나눈 기준은 [ADR-0024](./docs/adr/0024-monorepo.md)에 있습니다.
+폴더를 나눈 기준은 [ADR-0024](./docs/adr/0024-monorepo.md)에 있습니다.
 기존 계정과 데이터는 옮기지 않습니다. 지표 계산식은 옛 TypeScript 결과로 만든 정답 데이터와 비교해 확인합니다.
 
 ## 어디까지 진행했나요?
 
-| 구분        | 상태                                                                                                        |
-| ----------- | ----------------------------------------------------------------------------------------------------------- |
-| 기존 서비스 | 종목·키워드·비교·저장·인증 구현, `prod` 데모 제공                                                           |
-| 새 제품     | 요구사항, 화면 규칙, 구조, API 약속서를 확정. 구현 전                                                       |
-| 다음 할 일  | 실제 소셜 로그인 확인, 데이터 수집, 화면 디자인. 진행 상태와 전체 순서는 [로드맵](./docs/ROADMAP.md)에 있음 |
+| 구분        | 상태                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| 기존 서비스 | 종목·키워드·비교·저장·인증 구현, `prod` 데모 제공                                                                   |
+| 새 제품     | 로그인, 데이터 수집, 보관함, 관계 계산을 만들었고 화면을 연결하는 중. 실제 소셜 로그인과 국내 데이터는 아직 확인 전 |
+| 다음 할 일  | 상세, 찾기, 홈 화면. 진행 상태와 전체 순서는 [로드맵](./docs/ROADMAP.md)에 있음                                     |
 
 ## 로컬 실행과 검증
 
@@ -162,4 +169,3 @@ PR마다 GitHub Actions가 전체를 검사합니다(`.github/workflows/ci.yml`)
 | [결정 기록](./docs/adr/README.md) / [아키텍처 개요](./docs/architecture/OVERVIEW.md)                                                                               | 왜 그렇게 만드는지            |
 | [로드맵](./docs/ROADMAP.md) / [GitHub 작업 규칙](./docs/GITHUB_WORKFLOW.md) / [Flyway 길라잡이](./docs/FLYWAY_GUIDE.md) / [로그인 길라잡이](./docs/LOGIN_GUIDE.md) | 어떤 순서와 방법으로 만드는지 |
 | [디자인 시스템](./DESIGN.md)                                                                                                                                       | 색, 글꼴, 표시 규칙           |
-| [옛 문서](./docs/legacy/README.md)                                                                                                                                 | 옛 코드의 설명과 기록         |

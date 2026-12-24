@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import * as oidc from 'openid-client'
 import {
   authCookieOptions,
-  isOidcMode,
   loginCookieName,
   oidcConfig,
   safeOidcNext,
@@ -13,8 +12,6 @@ import { authorizationUrl } from '@/server/oidc/provider'
 import { randomSecret } from '@/server/oidc/session'
 
 export async function GET(request: NextRequest) {
-  if (!isOidcMode())
-    return NextResponse.json({ error: 'OIDC_DISABLED' }, { status: 404 })
   const provider = socialProviderSchema.safeParse(
     request.nextUrl.searchParams.get('provider')
   )

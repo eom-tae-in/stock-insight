@@ -1,34 +1,30 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './globals.css'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
-import { ReactDevTools } from '@/components/providers/react-dev-tools'
 
 export const metadata: Metadata = {
-  title: 'StockInsight - 로컬 주식 분석 도구',
-  description:
-    '특정 종목의 5년 가격 흐름과 Google Trends 검색 관심도를 비교하여 투자 판단을 지원하는 로컬 분석 도구',
+  title: { default: 'StockInsight', template: '%s | StockInsight' },
+  description: '검색 관심도와 주가가 같이 움직였는지 비교해요',
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f3f4f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0d12' },
+  ],
 }
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko" suppressHydrationWarning>
       <body className="antialiased">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="light"
-          enableSystem
-          disableTransitionOnChange
-          themes={['light', 'dark']}
-        >
+        <ThemeProvider>
           {children}
-          <Toaster />
-          {process.env.NODE_ENV === 'development' && <ReactDevTools />}
+          <Toaster position="bottom-center" />
         </ThemeProvider>
       </body>
     </html>

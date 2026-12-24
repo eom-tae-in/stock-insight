@@ -169,9 +169,9 @@ func testQueries(t *testing.T, db *pgxpool.Pool) {
 
 	// 받기 전에는 빈 값과 상태가 온다.
 	same(t, c.series("day", chip, nvidia, chipPC), `[`+
-		`{"interval":"day","keyword":"반도체","missing":[],"points":[],"provider":"NAVER","range":{"end":null,"start":null},"resolution":"day","revision":null,"series_key":"`+chip+`","state":"QUEUED","updated_at":null},`+
-		`{"interval":"day","keyword":"nvidia","missing":[],"points":[],"provider":"GOOGLE","range":{"end":null,"start":null},"resolution":"week","revision":null,"series_key":"`+nvidia+`","state":"QUEUED","updated_at":null},`+
-		`{"interval":"day","keyword":"반도체","missing":[],"points":[],"provider":"NAVER","range":{"end":null,"start":null},"resolution":"day","revision":null,"series_key":"`+chipPC+`","state":"NOT_COLLECTED","updated_at":null}]`)
+		`{"conditions":{"device":"all","gender":"all"},"interval":"day","keyword":"반도체","missing":[],"points":[],"provider":"NAVER","range":{"end":null,"start":null},"resolution":"day","revision":null,"series_key":"`+chip+`","state":"QUEUED","updated_at":null},`+
+		`{"conditions":{"geo":"US"},"interval":"day","keyword":"nvidia","missing":[],"points":[],"provider":"GOOGLE","range":{"end":null,"start":null},"resolution":"week","revision":null,"series_key":"`+nvidia+`","state":"QUEUED","updated_at":null},`+
+		`{"conditions":{"device":"pc","gender":"all"},"interval":"day","keyword":"반도체","missing":[],"points":[],"provider":"NAVER","range":{"end":null,"start":null},"resolution":"day","revision":null,"series_key":"`+chipPC+`","state":"NOT_COLLECTED","updated_at":null}]`)
 
 	w.collect()
 	day := c.series("day", chip)[0].(map[string]any)

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import {
   authCookieName,
   authCookieOptions,
-  isOidcMode,
   loginCookieName,
   oidcConfig,
   safeOidcNext,
@@ -13,8 +12,6 @@ import { createSession, sessionIdSchema } from '@/server/oidc/session'
 import { accountName } from '@/server/account'
 
 export async function GET(request: NextRequest) {
-  if (!isOidcMode())
-    return NextResponse.json({ error: 'OIDC_DISABLED' }, { status: 404 })
   const origin = new URL(oidcConfig().origin).origin
   try {
     const id = request.cookies.get(loginCookieName())?.value

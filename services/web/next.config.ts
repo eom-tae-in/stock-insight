@@ -7,9 +7,6 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   compress: true,
-  images: {
-    formats: ['image/webp', 'image/avif'],
-  },
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },
