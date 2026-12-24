@@ -6,6 +6,7 @@ import {
   DataZoomComponent,
   GridComponent,
   MarkPointComponent,
+  TitleComponent,
   TooltipComponent,
 } from 'echarts/components'
 import { init, use as register, type ECharts } from 'echarts/core'
@@ -33,6 +34,7 @@ register([
   TooltipComponent,
   DataZoomComponent,
   MarkPointComponent,
+  TitleComponent,
   SVGRenderer,
 ])
 
@@ -50,9 +52,11 @@ const COLORS = {
   filler: '--brand-subtle',
 } as const
 
-function readPalette(): Palette {
+export function readPalette(
+  element: HTMLElement = document.documentElement
+): Palette {
   // SVG의 색과 글꼴에는 CSS 변수를 넣을 수 없어 실제 값을 읽는다.
-  const style = getComputedStyle(document.documentElement)
+  const style = getComputedStyle(element)
   const palette = Object.fromEntries(
     Object.entries(COLORS).map(([name, variable]) => [
       name,
@@ -111,16 +115,17 @@ function tooltip(
       `width:10px;border-top:3px ${line.style} ${palette[line.color]}`
     )
     add(row, line.name, `color:${palette.muted}`)
-    const real = source ?? point
+    const price = source ?? point
+    const rebased = line.kind === 'price' && lines !== original
     const value =
       line.kind === 'interest'
         ? formatInterest(point.value)
-        : formatPrice(real.value, line.currency)
+        : rebased
+          ? point.value.toFixed(1)
+          : formatPrice(price.value, line.currency)
     add(row, value, 'font-weight:600')
     const notes = [
-      line.kind === 'price' && real.value !== point.value
-        ? `첫날 100 기준 ${point.value.toFixed(1)}`
-        : null,
+      rebased ? formatPrice(price.value, line.currency) : null,
       point.traded !== undefined
         ? `실제 거래가 ${formatPrice(point.traded, line.currency)}`
         : null,
@@ -130,6 +135,8 @@ function tooltip(
     ].filter(note => note !== null)
     if (notes.length) add(row, notes.join(' · '), `color:${palette.muted}`)
   }
+  if (lines !== original)
+    add(root, '기간 첫날 = 100', `color:${palette.muted};margin-top:4px`)
   return root
 }
 
@@ -164,7 +171,7 @@ export function SeriesChart({
 
   const count = panels(lines, layout).length
   const plot = layout === 'list' ? 120 : count > 1 ? 150 : narrow ? 220 : 280
-  const height = chartHeight(count, plot, true)
+  const height = chartHeight(count, plot, layout, true)
 
   const listener = useRef(onRangeChange)
   useEffect(() => {
@@ -215,6 +222,7 @@ export function SeriesChart({
       minimap: true,
       animate: !reduced,
       highlighted,
+      compact: narrow,
     })
     chart.current?.setOption(
       {
@@ -227,7 +235,7 @@ export function SeriesChart({
               : '',
         },
       },
-      { replaceMerge: ['series', 'grid', 'xAxis', 'yAxis'] }
+      { replaceMerge: ['series', 'grid', 'xAxis', 'yAxis', 'title'] }
     )
   }, [
     lines,
@@ -236,6 +244,7 @@ export function SeriesChart({
     range,
     bounds,
     plot,
+    narrow,
     reduced,
     resolvedTheme,
     highlighted,

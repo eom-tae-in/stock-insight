@@ -64,6 +64,7 @@ export function OptionRow({
   id,
   onSelect,
   onHover,
+  disabled = false,
 }: {
   readonly option: Option
   readonly selected: boolean
@@ -71,6 +72,7 @@ export function OptionRow({
   readonly id: string
   readonly onSelect: () => void
   readonly onHover?: () => void
+  readonly disabled?: boolean
 }) {
   const [title, sub, badge] =
     option.type === 'stock'
@@ -97,10 +99,20 @@ export function OptionRow({
       id={id}
       role="option"
       aria-selected={selected}
-      onClick={onSelect}
+      aria-disabled={disabled}
+      tabIndex={onHover || disabled ? undefined : 0}
+      onClick={disabled ? undefined : onSelect}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        if (!disabled) onSelect()
+      }}
       onPointerMove={onHover}
       className={cn(
-        'flex min-h-[58px] cursor-pointer items-center gap-3 rounded-md px-3 py-2',
+        'focus-visible:ring-ring flex min-h-[58px] items-center gap-3 rounded-md px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset',
+        disabled
+          ? 'cursor-not-allowed opacity-60'
+          : 'hover:bg-surface-raised cursor-pointer',
         selected && 'bg-surface-raised'
       )}
     >

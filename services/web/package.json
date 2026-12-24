@@ -25,7 +25,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "echarts": "^6.1.0",
-    "html-to-image": "^1.11.13",
     "ky": "2.1.0",
     "lucide-react": "^0.543.0",
     "next": "15.5.27",

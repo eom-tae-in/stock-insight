@@ -1,5 +1,5 @@
 import type { EChartsCoreOption } from 'echarts/core'
-import { formatPrice } from '@/lib/format'
+import { formatAxisPrice, formatPrice } from '@/lib/format'
 import {
   rebase,
   splitMissing,
@@ -40,9 +40,24 @@ export function panels(
   return [{ lines }]
 }
 
-export function chartHeight(count: number, plot: number, minimap: boolean) {
+/** 나열해서 볼 때 칸마다 이름을 적을 자리 */
+const TITLE = 14
+const gridTop = (index: number, plot: number) =>
+  12 + TITLE + index * (plot + GAP)
+
+export function chartHeight(
+  count: number,
+  plot: number,
+  layout: ChartLayout,
+  minimap: boolean
+) {
   return (
-    12 + count * plot + (count - 1) * GAP + AXIS + (minimap ? MINIMAP + 8 : 0)
+    12 +
+    (layout === 'list' ? TITLE : 0) +
+    count * plot +
+    (count - 1) * GAP +
+    AXIS +
+    (minimap ? MINIMAP + 8 : 0)
   )
 }
 
@@ -78,6 +93,7 @@ export function chartOption({
   minimap,
   animate,
   highlighted,
+  compact = false,
 }: {
   readonly lines: readonly ChartLine[]
   readonly layout: ChartLayout
@@ -90,28 +106,51 @@ export function chartOption({
   readonly animate: boolean
   /** 이 선만 진하게, 나머지는 흐리게 */
   readonly highlighted?: string
+  /** 좁은 화면. 주가 눈금을 짧게 적는다. */
+  readonly compact?: boolean
 }): EChartsCoreOption {
   const lines = comparable(raw, range)
   const rebased = lines !== raw
   const groups = panels(lines, layout)
   const long = isLong(range)
   // 쓰지 않는 축의 자리는 비워 두지 않는다.
-  const left = lines.some(line => line.kind === 'interest') ? 44 : 8
-  const right = lines.some(line => line.kind === 'price') ? 72 : 8
+  const left = lines.some(line => line.kind === 'interest')
+    ? compact
+      ? 32
+      : 44
+    : 8
+  const right = lines.some(line => line.kind === 'price')
+    ? compact
+      ? 48
+      : 72
+    : 8
 
   const grid: object[] = []
   const xAxis: object[] = []
   const yAxis: object[] = []
   const series: object[] = []
+  const title: object[] = []
 
   groups.forEach((group, index) => {
     const last = index === groups.length - 1
     const prices = group.lines.filter(line => line.kind === 'price')
     const hasInterest = group.lines.some(line => line.kind === 'interest')
+    if (layout === 'list')
+      title.push({
+        text: group.lines[0].name,
+        left: left - 5,
+        top: gridTop(index, plot) - 26,
+        textStyle: {
+          color: palette.text,
+          fontFamily: palette.font,
+          fontSize: 12,
+          fontWeight: 600,
+        },
+      })
     grid.push({
       left,
       right,
-      top: 12 + index * (plot + GAP),
+      top: gridTop(index, plot) - (layout === 'list' ? 0 : TITLE),
       height: plot,
     })
     xAxis.push({
@@ -141,7 +180,7 @@ export function chartOption({
         min: 0,
         max: 100,
         interval: 50,
-        axisLabel: { color: palette.muted },
+        axisLabel: { color: palette.muted, fontSize: 12 },
         splitLine: {
           show: prices.length === 0,
           lineStyle: { color: palette.grid },
@@ -161,7 +200,10 @@ export function chartOption({
           formatter: (value: number) =>
             rebased
               ? String(Math.round(value))
-              : formatPrice(value, prices[0]?.currency ?? null),
+              : (compact ? formatAxisPrice : formatPrice)(
+                  value,
+                  prices[0]?.currency ?? null
+                ),
         },
         splitLine: {
           showMinLine: false,
@@ -273,6 +315,7 @@ export function chartOption({
     animationDuration: 200,
     animationDurationUpdate: 300,
     textStyle: { fontFamily: palette.font },
+    title,
     grid,
     xAxis,
     yAxis,

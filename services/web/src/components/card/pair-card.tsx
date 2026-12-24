@@ -1,5 +1,7 @@
 'use client'
 import { useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   ChartLine,
   Ellipsis,
@@ -25,6 +27,7 @@ import {
   useInterestSeries,
   usePriceSeries,
 } from '@/lib/api/queries'
+import { detailHref } from '@/lib/detail-view'
 import { cardNames, shortDate } from '@/lib/format'
 import type { Card, Relation } from '@/lib/types'
 import { useChartMode, type ChartMode } from '@/lib/use-chart-mode'
@@ -45,6 +48,8 @@ export function PairCard({
   readonly onPick: () => void
 }) {
   const { ref, seen } = useInView()
+  const router = useRouter()
+  const href = hrefOf(card)
   const [saved, setSaved] = useChartMode()
   const [mode, setMode] = useState<ChartMode | null>(null)
   const { title, counterpart } = cardNames(card)
@@ -79,7 +84,7 @@ export function PairCard({
     <article
       ref={ref}
       aria-label={counterpart ? `${title} × ${counterpart}` : title}
-      className="bg-card flex min-h-[260px] flex-col gap-3 rounded-lg border p-4"
+      className="bg-card hover:border-border-strong relative flex min-h-[260px] flex-col gap-3 rounded-lg border p-4"
     >
       <header className="flex items-center gap-2.5">
         {card.collection === 'STOCKS' && card.stock ? (
@@ -88,7 +93,14 @@ export function PairCard({
           <KeywordIcon />
         )}
         <h2 className="min-w-0 truncate text-base leading-6 font-semibold">
-          {title}
+          {/* 카드 어디를 눌러도 열리게 링크를 카드만큼 넓힌다. */}
+          <Link
+            href={href}
+            aria-label={counterpart ? `${title} × ${counterpart}` : title}
+            className="after:absolute after:inset-0 after:rounded-lg"
+          >
+            {title}
+          </Link>
         </h2>
         {counterpart && (
           <span className="bg-surface-raised text-text-secondary flex h-6 min-w-0 shrink items-center gap-1 rounded-full px-2 text-xs font-medium">
@@ -106,7 +118,7 @@ export function PairCard({
               variant="ghost"
               size="icon-sm"
               aria-label={`${title} 카드 메뉴`}
-              className="text-text-secondary ml-auto max-md:size-10"
+              className="text-text-secondary relative ml-auto max-md:size-10"
             >
               <Ellipsis />
             </Button>
@@ -130,7 +142,7 @@ export function PairCard({
           variant="secondary"
           size="sm"
           onClick={onPick}
-          className="w-fit max-md:h-10"
+          className="relative w-fit max-md:h-10"
         >
           <Plus /> 함께 볼 {other} 고르기
         </Button>
@@ -142,7 +154,11 @@ export function PairCard({
         </p>
       )}
 
-      <div className="flex-1">
+      {/* 값을 보려면 차트가 링크 위에 있어야 한다. 누르면 똑같이 연다. */}
+      <div
+        className="relative flex-1 cursor-pointer"
+        onClick={() => !failed && router.push(href)}
+      >
         {failed ? (
           <Note>
             차트를 불러오지 못했어요
@@ -205,6 +221,12 @@ export function PairCard({
   )
 }
 
+function hrefOf({ collection, stock, keyword }: Card): string {
+  const [base, pair] =
+    collection === 'STOCKS' ? [stock, keyword] : [keyword, stock]
+  return detailHref(collection, base?.series_key ?? '', pair?.series_key)
+}
+
 function Note({ children }: { readonly children: React.ReactNode }) {
   return (
     <div className="bg-surface-sunken text-text-secondary flex h-24 flex-col items-center justify-center gap-2 rounded-md text-[13px]">
@@ -226,7 +248,7 @@ function ModeToggle({
   readonly onChange: (mode: ChartMode) => void
 }) {
   return (
-    <div className="flex gap-0.5">
+    <div className="relative flex gap-0.5">
       {MODES.map(({ value, name, icon: Icon }) => (
         <button
           key={value}

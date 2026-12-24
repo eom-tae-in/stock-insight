@@ -98,10 +98,10 @@ export function interestLine(
 
 export type DateRange = { readonly from: string; readonly to: string }
 
-/** 두 날짜 사이의 점. 배열은 날짜 순서다. */
+/** 고른 기간과 하루라도 겹치는 점. 배열은 날짜 순서다. */
 export const within = (line: ChartLine, range: DateRange) =>
   line.points.filter(
-    point => point.date >= range.from && point.date <= range.to
+    point => point.end >= range.from && point.start <= range.to
   )
 
 /** 종목이 둘 이상이면 기간 첫날을 100으로 맞춘다. 단위가 다른 가격을 나란히 보기 위해서다. */

@@ -46,6 +46,26 @@ export async function signUp(page: Page) {
   await expect(page.getByText('카카오 계정')).toBeVisible()
 }
 
+/** 로그인한 브라우저의 세션으로 키워드의 시계열 키를 받는다. */
+export async function interestKey(page: Page, keyword: string) {
+  const query = new URLSearchParams({ provider: 'NAVER', keyword })
+  const response = await page.request.get(`/api/v1/interest-keys?${query}`)
+  expect(response.status()).toBe(200)
+  return (await response.json()).series_key as string
+}
+
+/** 로그인한 브라우저의 세션으로 카드를 저장한다. */
+export async function saveCard(page: Page, card: object) {
+  const token = await page
+    .locator('meta[name=csrf-token]')
+    .getAttribute('content')
+  const response = await page.request.post('/api/v1/cards', {
+    data: card,
+    headers: { 'x-csrf-token': token ?? '', origin: 'http://localhost:3000' },
+  })
+  expect(response.status()).toBe(201)
+}
+
 /** 가입하고 토큰을 직접 받은 사용자. 토큰이 짧으므로 요청마다 새로 받는다. */
 export class User {
   private constructor(
