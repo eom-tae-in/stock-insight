@@ -357,6 +357,8 @@ SPY|State Street SPDR S&P 500 ETF Trust|P|SPY|Y|40|N|SPY
 VXX|iPath Series B S&P 500 VIX Short-Term Futures ETN|Z|VXX|Y|100|N|VXX
 SH|ProShares Short S&P500|P|SH|Y|100|N|SH
 MINT|PIMCO Enhanced Short Maturity Active Exchange-Traded Fund|P|MINT|Y|100|N|MINT
+DDS|Dillard's, Inc. Common Stock|F|DDS|N|40|N|DDS
+NEWX|New Exchange Corp. Common Stock|?|NEWX|N|100|N|NEWX
 File Creation Time: 1223202618:01|||||||
 `
 
@@ -370,7 +372,8 @@ func testUSSymbols(t *testing.T, db *pgxpool.Pool) {
 	list := `SELECT string_agg(concat_ws(' ', ticker, source_symbol, market, kind, CASE WHEN leveraged THEN 'X' END), ', ' ORDER BY ticker COLLATE "C")
 		FROM instruments WHERE calendar = 'US' AND kind <> 'INDEX' AND listed`
 	want := "AAPB AAPB NASDAQ ETF X, AAPL AAPL NASDAQ STOCK, BAC$L BAC-PL NYSE STOCK, BHFAP BHFAP NASDAQ STOCK, " +
-		"BRK.B BRK-B NYSE STOCK, ET ET NYSE STOCK, MINT MINT NYSE_ARCA ETF, SH SH NYSE_ARCA ETF X, SPY SPY NYSE_ARCA ETF, VXX VXX CBOE ETN"
+		"BRK.B BRK-B NYSE STOCK, DDS DDS TXSE STOCK, ET ET NYSE STOCK, MINT MINT NYSE_ARCA ETF, NEWX NEWX OTHER STOCK, " +
+		"SH SH NYSE_ARCA ETF X, SPY SPY NYSE_ARCA ETF, VXX VXX CBOE ETN"
 	expect(t, db, list, want)
 	expect(t, db, "SELECT name FROM instruments WHERE ticker = 'AAPL'", "Apple Inc.")
 
@@ -380,7 +383,7 @@ func testUSSymbols(t *testing.T, db *pgxpool.Pool) {
 		t.Error("끊긴 파일을 받아들였다")
 	}
 	lines := strings.SplitAfter(nasdaqListed, "\n")
-	files["/nasdaqlisted.txt"], files["/otherlisted.txt"] = nasdaqListed, strings.Join(strings.SplitAfter(otherListed, "\n")[6:], "")
+	files["/nasdaqlisted.txt"], files["/otherlisted.txt"] = nasdaqListed, strings.Join(strings.SplitAfter(otherListed, "\n")[8:], "")
 	files["/otherlisted.txt"] = otherListed[:strings.Index(otherListed, "\n")+1] + files["/otherlisted.txt"]
 	if err := collector.CollectSymbols(t.Context()); !errors.Is(err, store.ErrListShrank) {
 		t.Errorf("err = %v", err)

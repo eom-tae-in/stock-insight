@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"slices"
@@ -22,7 +23,7 @@ const DefaultBaseURL = "https://www.nasdaqtrader.com/dynamic/SymDir"
 const maxBodySize = 16 << 20
 
 // 거래소 글자와 약속서의 시장 이름.
-var exchanges = map[string]string{"A": "AMEX", "N": "NYSE", "P": "NYSE_ARCA", "Z": "CBOE", "V": "IEX"}
+var exchanges = map[string]string{"A": "AMEX", "N": "NYSE", "P": "NYSE_ARCA", "Z": "CBOE", "V": "IEX", "F": "TXSE"}
 
 // Client는 목록 파일 두 개를 받는다.
 type Client struct {
@@ -99,7 +100,9 @@ func parse(content string) ([]market.Instrument, error) {
 		if !nasdaqListed {
 			var known bool
 			if exchange, known = exchanges[column(row, "Exchange")]; !known {
-				return nil, fmt.Errorf("모르는 거래소 %q", column(row, "Exchange"))
+				// 새 거래소 하나 때문에 목록 전체가 멈추거나 옮겨 간 종목이 상장 폐지로 보이지 않게 한다.
+				slog.Warn("unknown us exchange", "code", column(row, "Exchange"), "symbol", symbol)
+				exchange = "OTHER"
 			}
 		}
 		kind := market.Stock
