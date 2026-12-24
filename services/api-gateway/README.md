@@ -6,6 +6,7 @@
 - `/api/v1/admin/`은 `admin` 표시가 있는 토큰만 통과시킨다. 뒤의 서비스도 다시 확인한다.
 - 약속서의 공개 주소를 맡은 서비스로 넘긴다. `/api/v1/internal/`과 적지 않은 주소는 404다.
 - 사용자마다 모든 서비스를 합쳐 1분에 120번까지 받고, 넘으면 429다. Redis가 멈추면 제한 없이 통과시킨다.
+- 로그인하지 않은 요청(메일의 링크)은 `web`이 `X-Client-Ip`에 적은 IP마다 센다. 그래서 이 서비스를 밖에 열지 않는다([ADR-0036](../../docs/adr/0036-security-review.md)).
 - 밖에서 넣은 사용자 헤더(`X-User-Id` 등)를 지운다. 서비스가 멈춰 있으면 503이다.
 
 새 공개 주소를 약속서에 더하면 `application.yml`의 `routes`에도 더한다. 빠뜨리면 검사가 실패한다.
@@ -31,7 +32,7 @@ Java 21이 필요하다.
 | `OIDC_JWKS_URI`                                                                | 공개키 주소. `auth`의 `/oauth2/jwks`                |
 | `REDIS_URL`                                                                    | 요청 수를 세는 Redis                                |
 | `AUTH_URL`, `ANALYSIS_URL`, `MARKET_DATA_URL`, `TREND_DATA_URL`, `INSIGHT_URL` | 서비스 주소                                         |
-| `REQUESTS_PER_MINUTE`                                                          | 사용자마다 1분에 받을 요청 수. 기본 120             |
+| `REQUESTS_PER_MINUTE`                                                          | 사용자나 IP마다 1분에 받을 요청 수. 기본 120        |
 
 ## 기술
 

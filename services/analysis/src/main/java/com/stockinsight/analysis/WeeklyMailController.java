@@ -53,13 +53,21 @@ class WeeklyMailController {
 
     private final JdbcTemplate jdbc;
     private final DailyUsage daily;
+    private final ConfirmationLimit recipients;
     private final Mailer mailer;
     private final MailTemplates templates;
     private final Clock clock;
 
-    WeeklyMailController(JdbcTemplate jdbc, DailyUsage daily, Mailer mailer, MailTemplates templates, Clock clock) {
+    WeeklyMailController(
+            JdbcTemplate jdbc,
+            DailyUsage daily,
+            ConfirmationLimit recipients,
+            Mailer mailer,
+            MailTemplates templates,
+            Clock clock) {
         this.jdbc = jdbc;
         this.daily = daily;
+        this.recipients = recipients;
         this.mailer = mailer;
         this.templates = templates;
         this.clock = clock;
@@ -85,12 +93,17 @@ class WeeklyMailController {
         if (!daily.use(userId, today, DailyUsage.Kind.CONFIRMATION_MAIL)) {
             throw daily.exceeded(userId, DailyUsage.Kind.CONFIRMATION_MAIL);
         }
+        if (!recipients.use(address, today)) {
+            daily.giveBack(userId, today, DailyUsage.Kind.CONFIRMATION_MAIL);
+            throw recipients.exceeded();
+        }
         String link = newToken();
         // 보낸 뒤에 저장한다. 보내지 못했으면 쓰던 주소가 그대로 남는다.
-        Mailer.Result result = mailer.send(address, templates.confirmation(link));
+        Mailer.Result result = mailer.sendConfirmation(address, templates.confirmation(link));
         if (result != Mailer.Result.SENT) {
             if (result != Mailer.Result.FAILED) {
                 daily.giveBack(userId, today, DailyUsage.Kind.CONFIRMATION_MAIL);
+                recipients.giveBack(address, today);
             }
             throw ProblemException.upstreamUnavailable(null, new IllegalStateException("확인 메일: " + result));
         }

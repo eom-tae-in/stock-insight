@@ -50,6 +50,7 @@ Java 21이 필요하다.
 | `SMTP_STARTTLS`                                                                                                                      | 기본은 `true`이고 암호화하지 못하면 보내지 않는다. 로컬의 가짜 우편함에서만 끈다       |
 | `MAIL_FROM`, `WEB_URL`                                                                                                               | 보내는 주소, 메일의 링크가 여는 `web`의 주소                                           |
 | `MAIL_DAILY_LIMIT`                                                                                                                   | 메일 업체가 하루에 받아 주는 통 수. 기본은 300                                         |
+| `MAIL_DAILY_CONFIRMATIONS`                                                                                                           | 그중 확인 메일에 쓸 수 있는 통 수. 기본은 100                                          |
 | `WEEKLY_MAIL_SCHEDULE`                                                                                                               | 보낼 사람을 찾는 때. 기본은 월, 화요일 18~21시에 5분마다                               |
 
 - 상태 확인: `/actuator/health/liveness`(살아 있음), `/actuator/health/readiness`(DB까지 준비됨)

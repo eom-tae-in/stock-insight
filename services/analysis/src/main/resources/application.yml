@@ -79,6 +79,9 @@ analysis:
     from: ${MAIL_FROM}
     web-url: ${WEB_URL}
     daily-limit: ${MAIL_DAILY_LIMIT:300}
+    # 확인 메일은 아무 주소나 적어 보낼 수 있어 따로 막는다(ADR-0036). 하루에 모두 합친 수와 한 주소가 받는 수다.
+    daily-confirmations: ${MAIL_DAILY_CONFIRMATIONS:100}
+    confirmations-per-address: 3
     # 월요일 저녁에 보내고, 남은 것은 화요일 저녁에 보낸다. 시각은 한국 시간이다.
     schedule: ${WEEKLY_MAIL_SCHEDULE:0 */5 18-20 * * MON,TUE}
 management:

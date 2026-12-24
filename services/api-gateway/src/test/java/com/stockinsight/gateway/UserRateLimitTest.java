@@ -47,13 +47,32 @@ class UserRateLimitTest {
     }
 
     @Test
-    void mailLinksShareOneLimit() throws Exception {
-        String link = "/api/v1/weekly-mail/unsubscription";
+    void mailLinksAreCountedByAddress() throws Exception {
         for (int i = 0; i < 5; i++) {
-            HttpResponse<String> passed = new Client(port).post(link);
-            assertThat(passed.statusCode()).isEqualTo(200);
-            assertThat(passed.body()).isEqualTo("analysis");
+            assertThat(unsubscribe("203.0.113.7")).isEqualTo(200);
         }
-        assertThat(new Client(port).post(link).statusCode()).isEqualTo(429);
+        assertThat(unsubscribe("203.0.113.7")).isEqualTo(429);
+        assertThat(unsubscribe("::ffff:203.0.113.7")).as("같은 IPv4").isEqualTo(429);
+        assertThat(unsubscribe("203.0.113.8")).as("다른 사람은 막히지 않는다").isEqualTo(200);
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(unsubscribe("2001:db8:1:2::" + i)).isEqualTo(200);
+        }
+        assertThat(unsubscribe("2001:db8:1:2:ffff::1")).as("한 사람이 가진 IPv6").isEqualTo(429);
+        assertThat(unsubscribe("2001:db8:1:3::1")).isEqualTo(200);
+    }
+
+    @Test
+    void wrongAddressesShareTheSendersLimit() throws Exception {
+        for (String wrong : new String[] {"", "example.com", "1.2.3", "203.0.113.7, 1.1.1.1", "x".repeat(500)}) {
+            assertThat(unsubscribe(wrong)).isEqualTo(200);
+        }
+        assertThat(unsubscribe("another")).isEqualTo(429);
+    }
+
+    private int unsubscribe(String clientIp) throws Exception {
+        return new Client(port)
+                .post("/api/v1/weekly-mail/unsubscription", "X-Client-Ip", clientIp)
+                .statusCode();
     }
 }
