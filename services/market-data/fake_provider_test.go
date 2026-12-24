@@ -101,6 +101,8 @@ type fakeYahoo struct {
 	series map[string]*yahooSeries
 	status int // 0이 아니면 이것만 준다
 	froms  []time.Time
+	// 가격에는 분할을 반영했지만 분할 기록은 아직 주지 않는다
+	hideSplits bool
 }
 
 type yahooSeries struct {
@@ -147,7 +149,7 @@ func (f *fakeYahoo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	splits := map[string]any{}
 	for date, ratio := range series.splits {
-		if at := openAt(date); at >= from && at <= to {
+		if at := openAt(date); at >= from && at <= to && !f.hideSplits {
 			splits[strconv.FormatInt(at, 10)] = map[string]any{
 				"date": at, "numerator": ratio[0], "denominator": ratio[1], "splitRatio": fmt.Sprintf("%g:%g", ratio[0], ratio[1]),
 			}

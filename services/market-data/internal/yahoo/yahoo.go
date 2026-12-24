@@ -126,13 +126,20 @@ func parse(content []byte, status int, settled time.Time, ignored []time.Time) (
 	}
 	result := parsed.Chart.Result[0]
 	history := &History{}
+	// 장중에 받으면 그날의 분할은 아직 기록하지 않지만, 지난 가격에는 이미 반영돼 있어 함께 되돌린다.
+	var reflected []market.Split
 	for _, split := range result.Events.Splits {
 		date := market.DateIn(time.Unix(split.Date, 0), market.NewYork)
 		if split.Numerator <= 0 || split.Denominator <= 0 {
 			return nil, fmt.Errorf("%s 분할 비율이 잘못됐다", date.Format(time.DateOnly))
 		}
-		if !slices.ContainsFunc(ignored, date.Equal) && !date.After(settled) {
-			history.Splits = append(history.Splits, market.Split{Date: date, From: split.Denominator, To: split.Numerator})
+		if slices.ContainsFunc(ignored, date.Equal) {
+			continue
+		}
+		received := market.Split{Date: date, From: split.Denominator, To: split.Numerator}
+		reflected = append(reflected, received)
+		if !date.After(settled) {
+			history.Splits = append(history.Splits, received)
 		}
 	}
 	slices.SortFunc(history.Splits, func(a, b market.Split) int { return a.Date.Compare(b.Date) })
@@ -151,7 +158,7 @@ func parse(content []byte, status int, settled time.Time, ignored []time.Time) (
 			continue
 		}
 		factor := 1.0
-		for _, split := range history.Splits {
+		for _, split := range reflected {
 			if split.Date.After(date) {
 				factor *= split.To / split.From
 			}
