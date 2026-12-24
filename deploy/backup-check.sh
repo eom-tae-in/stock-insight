@@ -80,3 +80,13 @@ archive
 kube delete configmap postgres-restore >/dev/null
 sql 'drop table backup_check' >/dev/null
 echo "통과 되돌린 뒤에도 백업이 이어짐"
+
+# 서비스는 DB가 다시 켜지면 스스로 붙는다. 주소를 다시 찾는 데 몇 초 걸린다.
+tries=0
+until kube exec postgres-0 -c postgres -- pg_isready -q -h postgres 2>/dev/null; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 60 ] || fail "DB 주소를 찾지 못함"
+  sleep 2
+done
+kube wait --for=condition=Available deployment --all --timeout 120s >/dev/null || fail "서비스가 DB에 다시 붙지 못함"
+echo "통과 서비스가 복구한 DB에 다시 붙음"
