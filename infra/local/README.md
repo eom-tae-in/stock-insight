@@ -10,7 +10,7 @@ docker compose -f infra/local/compose.yaml down                # 끄기. -v를 �
 
 **지금 되는 것:** <http://localhost:3000>에서 가입하고 로그인해 종목과 키워드를 검색하고 카드로 저장할 수 있다. Google, 카카오, 네이버는 개발용 가짜 화면이다. 공급원을 켜기 전에는 종목과 관심도 데이터가 없다. 관계 판정은 카드에 나오고, 찾기는 화면을 만드는 중이라 API로만 쓸 수 있다.
 
-실제 소셜 로그인을 확인하려면 `.env`에 앱 키를 적고 `compose.real-social.yaml`을 함께 쓴다. 등록할 주소는 [로그인 길라잡이](../../docs/LOGIN_GUIDE.md) 8절에 있다.
+실제 소셜 로그인을 확인하려면 `.env`에 앱 키를 적고 `compose.real-social.yaml`을 함께 쓴다. 등록할 주소는 [로그인 길라잡이](../../docs/LOGIN_GUIDE.md) 9절에 있다.
 
 ```bash
 docker compose -f infra/local/compose.yaml -f infra/local/compose.real-social.yaml up --build --wait

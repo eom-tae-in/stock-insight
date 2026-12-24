@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
@@ -32,5 +33,13 @@ class AccountController {
                         .body(new AccountResponse(
                                 account.id(), account.provider(), account.email(), account.createdAt())))
                 .orElseGet(() -> Problem.response(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
+    }
+
+    /** 탈퇴. 되돌릴 수 없다. */
+    @DeleteMapping("/api/v1/account")
+    ResponseEntity<?> withdraw(@AuthenticationPrincipal Jwt token) {
+        return accounts.withdraw(UUID.fromString(token.getSubject()))
+                ? ResponseEntity.noContent().build()
+                : Problem.response(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED");
     }
 }

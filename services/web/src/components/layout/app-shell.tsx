@@ -10,6 +10,7 @@ import {
   LogOut,
   Moon,
   Search,
+  Settings,
   Sun,
   UserRound,
   type LucideIcon,
@@ -28,7 +29,7 @@ import {
 import { Brand } from './brand'
 import { MobileTitle, TitleProvider, TopbarTitle } from './page-title'
 
-const LOGOUT_FORM = 'logout-form'
+export const LOGOUT_FORM = 'logout-form'
 
 export function AppShell({
   name,
@@ -105,7 +106,10 @@ function Sidebar({ name }: { readonly name: string }) {
           label="내 종목"
         />
       </nav>
-      <div className="mt-auto flex items-center gap-2.5 px-2">
+      <nav aria-label="보조 메뉴" className="mt-auto flex flex-col gap-0.5">
+        <NavItem href="/settings" icon={Settings} label="설정" />
+      </nav>
+      <div className="mt-4 flex items-center gap-2.5 px-2">
         <Avatar name={name} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
           {name}

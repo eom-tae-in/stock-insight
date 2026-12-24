@@ -28,7 +28,10 @@ export async function createSession(
     csrf: randomSecret(),
     expiresAt: Date.now() + 28800000,
   })
-  await (await authStore()).put(`session:${id}`, seal(session), 28800)
+  const database = await authStore()
+  // 탈퇴할 때 다른 기기의 세션도 찾을 수 있게 먼저 적어 둔다.
+  await database.collect(`user:${session.subject}`, id, 28800)
+  await database.put(`session:${id}`, seal(session), 28800)
   return { id, session }
 }
 
@@ -85,6 +88,15 @@ export async function readSession(
 export async function deleteSession(id: string): Promise<void> {
   if (sessionIdSchema.safeParse(id).success)
     await (await authStore()).remove(`session:${id}`)
+}
+
+/** 이 사람의 세션을 모든 기기에서 지운다. */
+export async function deleteUserSessions(subject: string): Promise<void> {
+  const database = await authStore()
+  const key = `user:${subject}`
+  const ids = await database.members(key)
+  await Promise.all(ids.map(id => database.remove(`session:${id}`)))
+  await database.remove(key)
 }
 
 export function checkCsrf(

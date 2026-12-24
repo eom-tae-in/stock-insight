@@ -287,6 +287,20 @@ paths:
                 $ref: '#/components/schemas/Account'
         '401':
           $ref: '#/components/responses/Problem'
+    delete:
+      operationId: withdraw
+      tags: [account]
+      summary: 탈퇴
+      description: |
+        계정과 모든 로그인을 바로 지운다. 되돌릴 수 없다. 카드와 설정은 이어서 `analysis`에 `eraseUser`로 지우게 하고,
+        `analysis`가 멈춰 있으면 살아난 뒤에 지운다. 이미 탈퇴했으면 401이다.
+      security:
+        - userToken: []
+      responses:
+        '204':
+          description: 탈퇴함
+        '401':
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     clientBasic:

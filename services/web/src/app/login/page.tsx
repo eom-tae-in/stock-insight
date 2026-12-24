@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, CircleCheck } from 'lucide-react'
 import { Brand } from '@/components/layout/brand'
+import { LegalLinks } from '@/components/legal/legal-links'
 import { cn } from '@/lib/utils'
 import { safeOidcNext } from '@/server/oidc/config'
 
@@ -52,9 +53,13 @@ const ERRORS: Readonly<Record<string, readonly [string, string]>> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{ next?: string; error?: string }>
+  readonly searchParams: Promise<{
+    next?: string
+    error?: string
+    notice?: string
+  }>
 }) {
-  const { next, error } = await searchParams
+  const { next, error, notice } = await searchParams
   const target = safeOidcNext(typeof next === 'string' ? next : null)
   const failure = error ? (ERRORS[error] ?? ERRORS.auth_error) : undefined
   return (
@@ -76,6 +81,18 @@ export default async function LoginPage({
             <div>
               <p className="font-semibold">{failure[0]}</p>
               <p>{failure[1]}</p>
+            </div>
+          </div>
+        )}
+        {notice === 'withdrawn' && (
+          <div
+            role="status"
+            className="bg-surface-raised flex gap-2 rounded-md p-3 text-[13px] leading-5"
+          >
+            <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <div>
+              <p className="font-semibold">탈퇴했어요</p>
+              <p>계정과 카드, 설정을 지웠어요. 그동안 고마웠어요.</p>
             </div>
           </div>
         )}
@@ -101,6 +118,7 @@ export default async function LoginPage({
           이메일이 같아도 로그인 방법이 다르면 다른 계정이에요
         </p>
       </section>
+      <LegalLinks />
     </main>
   )
 }

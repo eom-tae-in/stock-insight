@@ -26,6 +26,7 @@ npm run dev
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                | `web`과 `auth`에 정한 비밀값                               |
 | `ANALYSIS_GATEWAY_URL`                                | `api-gateway`의 주소                                       |
 | `WEB_SESSION_REDIS_URL`, `WEB_SESSION_ENCRYPTION_KEY` | 세션을 둘 Redis와 세션을 잠그는 열쇠(16진수 64자리)        |
+| `WEB_CONTACT_EMAIL`                                   | 약관에 보일 문의 주소. 없으면 정하지 않았다고 보여 준다    |
 | `OIDC_ALLOW_LOCAL_HTTP`                               | `true`면 localhost에서 http를 허용한다                     |
 
 빌드할 때는 환경 변수가 필요 없다.

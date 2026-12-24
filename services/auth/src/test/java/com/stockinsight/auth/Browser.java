@@ -44,6 +44,10 @@ final class Browser {
         return send(request(path).header("Authorization", "Bearer " + token).GET());
     }
 
+    HttpResponse<String> deleteWithToken(String path, String token) {
+        return send(request(path).header("Authorization", "Bearer " + token).DELETE());
+    }
+
     HttpResponse<String> post(String path, Map<String, String> form) {
         return send(form(path, form));
     }

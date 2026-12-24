@@ -398,6 +398,32 @@ paths:
           $ref: '#/components/responses/Problem'
         '429':
           $ref: '#/components/responses/Problem'
+  /api/v1/internal/users/{user_id}:
+    delete:
+      operationId: eraseUser
+      tags: [internal]
+      summary: 탈퇴한 사용자의 데이터 지우기
+      description: |
+        `auth`만 부른다. 카드, 하루 횟수, 설정을 모두 지우고 카드마다 구독이 끝났다는 `subscription.changed`를 남긴다.
+        지울 것이 없어도 204라서 여러 번 불러도 된다.
+      security:
+        - serviceToken: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: 지웠거나 원래 없음
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
   /api/v1/internal/subscription-counts:
     get:
       operationId: listSubscriptionCounts

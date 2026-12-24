@@ -8,6 +8,9 @@ export interface AuthStore {
   take(key: string): Promise<string | null>
   put(key: string, value: string, ttl: number): Promise<void>
   remove(key: string): Promise<void>
+  /** 묶음에 하나를 더한다. ttl은 묶음 전체에 다시 건다. */
+  collect(key: string, member: string, ttl: number): Promise<void>
+  members(key: string): Promise<readonly string[]>
   lock(key: string, ticket: string): Promise<boolean>
   finish(
     key: string,
@@ -52,6 +55,14 @@ async function connectStore(): Promise<AuthStore> {
     async remove(key) {
       await commands.del(name(key))
     },
+    async collect(key, member, ttl) {
+      await commands
+        .multi()
+        .sAdd(name(key), member)
+        .expire(name(key), ttl)
+        .exec()
+    },
+    members: key => commands.sMembers(name(key)),
     async lock(key, ticket) {
       return (
         (await commands.set(`${name(key)}:lock`, ticket, {

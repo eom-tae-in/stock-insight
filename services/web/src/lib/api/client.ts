@@ -74,3 +74,12 @@ export async function api<T>(
   }>
   throw new ApiError(response.status, problem.code ?? 'UNKNOWN', problem)
 }
+
+/** 탈퇴. 세션과 쿠키도 지워야 해서 `/api/v1`이 아니라 로그인 쪽 주소를 부른다. */
+export async function withdraw(): Promise<void> {
+  const response = await fetch('/api/auth/withdraw', {
+    method: 'POST',
+    headers: { 'x-csrf-token': csrfToken() },
+  })
+  if (!response.ok) throw new ApiError(response.status, 'UNKNOWN')
+}

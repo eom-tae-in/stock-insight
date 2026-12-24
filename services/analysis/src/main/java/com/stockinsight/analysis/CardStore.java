@@ -92,6 +92,15 @@ class CardStore {
         announce(card, card.seriesKeys(), false);
     }
 
+    /** 탈퇴한 사용자의 카드를 모두 지운다. */
+    @Transactional
+    void deleteAll(UUID userId) {
+        cards.lock(userId);
+        List<Card> all = cards.findByUserId(userId);
+        cards.deleteAll(all);
+        all.forEach(card -> announce(card, card.seriesKeys(), false));
+    }
+
     private void rejectSame(UUID userId, Collection collection, String interestKey, String stockKey) {
         cards.findSame(userId, collection.name(), interestKey, stockKey).ifPresent(same -> {
             throw ProblemException.cardAlreadyExists(same);

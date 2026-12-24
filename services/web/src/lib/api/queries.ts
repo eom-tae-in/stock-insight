@@ -9,6 +9,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query'
 import type {
+  Account,
   Card,
   CardPage,
   Collection,
@@ -68,6 +69,14 @@ export function useCards(collection: Collection) {
     queryKey: ['cards', collection],
     queryFn: ({ signal }) => allCards(collection, signal),
     staleTime: MINUTE,
+  })
+}
+
+export function useAccount() {
+  return useQuery({
+    queryKey: ['account'],
+    queryFn: ({ signal }) => api<Account>('/account', { signal }),
+    staleTime: Infinity,
   })
 }
 

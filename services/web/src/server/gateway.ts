@@ -33,6 +33,8 @@ export async function forwardToGateway(
   if (
     !resource ||
     !PUBLIC_RESOURCES.has(resource) ||
+    // 탈퇴는 세션도 함께 지우는 /api/auth/withdraw에서만 한다.
+    (resource === 'account' && request.method !== 'GET') ||
     path.some(part => part === '' || part === '.' || part === '..')
   )
     throw new OidcError('NOT_FOUND', 404)

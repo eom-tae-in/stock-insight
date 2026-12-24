@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -27,7 +28,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
@@ -190,9 +193,14 @@ class TokenServerConfig {
     }
 
     @Bean
-    OAuth2TokenCustomizer<JwtEncodingContext> accessTokenAudience() {
+    OAuth2TokenCustomizer<JwtEncodingContext> accessTokens(AccountService accounts) {
         return context -> {
             if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
+                boolean service = AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType());
+                // 코드를 받은 뒤 토큰으로 바꾸기 전에 탈퇴했을 수 있다.
+                if (!service && accounts.find(UUID.fromString(context.getPrincipal().getName())).isEmpty()) {
+                    throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
+                }
                 // List.of()는 DB에 저장한 뒤 다시 읽지 못한다. Spring이 허용한 형식만 읽는다.
                 context.getClaims().audience(new ArrayList<>(List.of(API_AUDIENCE)));
             }
