@@ -58,6 +58,7 @@ test('키워드와 같이 움직인 종목을 찾아 저장한다', async ({ pag
     await save.click()
     await expect(save).toHaveAttribute('aria-pressed', 'true')
     await save.click()
+    await expect(page.getByText('내 키워드에서 뺐어요')).toBeVisible()
     await expect(save).toHaveAttribute('aria-pressed', 'false')
     await save.click()
     await expect(save).toHaveAttribute('aria-pressed', 'true')
@@ -71,5 +72,7 @@ test('키워드와 같이 움직인 종목을 찾아 저장한다', async ({ pag
     await expect(
       page.getByRole('article', { name: `${keyword} × ${found}` })
     ).toBeVisible()
+    // 상대 없이 저장해 둔 카드에 붙으므로 카드는 하나다
+    await expect(page.getByRole('article')).toHaveCount(1)
   })
 })

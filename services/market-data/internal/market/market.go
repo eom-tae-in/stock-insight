@@ -41,10 +41,19 @@ type Instrument struct {
 	Kind         string
 	Ticker       string
 	Name         string
+	EnglishName  string // Name이 한글 이름일 때만 있다. 영문으로도 찾게 한다
 	SourceSymbol string
 	Market       string
 	Leveraged    bool
 	MarketCap    *float64
+}
+
+// SearchNames는 찾을 때 쓰는 이름을 |로 이은 것이다. 이름마다 처음부터 맞는지 볼 수 있게 나눈다.
+func (i Instrument) SearchNames() string {
+	if i.EnglishName == "" {
+		return SearchName(i.Name)
+	}
+	return SearchName(i.Name) + "|" + SearchName(i.EnglishName)
 }
 
 // Bar는 하루의 가격이다. Halted면 거래가 없던 날이고 Close는 멈추기 전 종가다.

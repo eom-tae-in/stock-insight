@@ -112,11 +112,16 @@ func parse(content string) ([]market.Instrument, error) {
 		case etf:
 			kind = market.ETF
 		}
+		shown, english := displayName(name), ""
+		if korean, ok := koreanNames[symbol]; ok {
+			shown, english = korean, shown
+		}
 		instruments = append(instruments, market.Instrument{
 			SeriesKey:    "US|" + symbol,
 			Kind:         kind,
 			Ticker:       symbol,
-			Name:         displayName(name),
+			Name:         shown,
+			EnglishName:  english,
 			SourceSymbol: yahooSymbol(symbol),
 			Market:       exchange,
 			Leveraged:    kind != market.Stock && isLeveraged(name),

@@ -1,5 +1,6 @@
 'use client'
 import { useId, useState } from 'react'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,6 +12,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   keywordOptions,
+  NO_STOCK,
   OptionRow,
   stockOption,
   type Option,
@@ -25,6 +27,7 @@ import {
   useCreateCard,
   useStockSearch,
 } from '@/lib/api/queries'
+import { discoverHref } from '@/lib/detail-view'
 import { josa } from '@/lib/josa'
 import type { Card, Collection, NewCard } from '@/lib/types'
 import { SaveLimitDialog } from './limit-dialogs'
@@ -159,6 +162,28 @@ export function CounterpartDialog({
             setText(event.target.value)
             setPicked(null)
           }}
+          onKeyDown={event => {
+            // 한글을 조합하는 동안의 Enter는 글자를 끝내는 것이지 고르는 것이 아니다.
+            if (event.nativeEvent.isComposing || options.length === 0) return
+            const index = options.findIndex(({ id }) => id === picked?.id)
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              const step = event.key === 'ArrowDown' ? 1 : -1
+              const next =
+                index < 0 && step < 0
+                  ? options.length - 1
+                  : (index + step + options.length) % options.length
+              setPicked(options[next])
+              document
+                .getElementById(`${listId}-${next}`)
+                ?.scrollIntoView({ block: 'nearest' })
+            } else if (event.key === 'Enter' && query === text.trim()) {
+              // 처음 누르면 맨 위를 고르고, 한 번 더 누르면 저장한다.
+              event.preventDefault()
+              if (!picked) setPicked(options[0])
+              else if (!saving) void save(picked)
+            }
+          }}
         />
         <div
           id={listId}
@@ -183,11 +208,21 @@ export function CounterpartDialog({
               {search.isError
                 ? '검색 결과를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'
                 : query
-                  ? '이름이 같은 종목은 없어요'
+                  ? NO_STOCK
                   : `함께 볼 ${josa(other, '을', '를')} 검색해 보세요`}
             </p>
           )}
         </div>
+        <p className="text-text-secondary text-[13px] leading-5">
+          무엇을 고를지 모르겠으면{' '}
+          <Link
+            href={discoverHref(subject.collection, subject.seriesKey)}
+            prefetch={false}
+            className="text-brand-text inline-flex items-center font-medium underline underline-offset-2 max-md:min-h-10"
+          >
+            관계 높은 {other} 찾기
+          </Link>
+        </p>
         <div className="flex justify-end gap-2">
           {allowSingle && (
             <Button

@@ -38,7 +38,7 @@ func (s *Store) SaveUSInstruments(ctx context.Context, list []market.Instrument,
 		}, pgx.CopyFromSlice(len(list), func(i int) ([]any, error) {
 			it := list[i]
 			return []any{
-				it.SeriesKey, it.Kind, it.Ticker, it.Name, market.SearchName(it.Name), it.SourceSymbol, it.Market, it.Leveraged,
+				it.SeriesKey, it.Kind, it.Ticker, it.Name, it.SearchNames(), it.SourceSymbol, it.Market, it.Leveraged,
 			}, nil
 		})); err != nil {
 			return err

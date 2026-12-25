@@ -71,7 +71,7 @@ export default async function LoginPage({
         <div className="flex flex-col gap-1 text-center">
           <h1 className="text-2xl leading-8 font-semibold">로그인</h1>
           <p className="text-text-secondary text-sm">
-            저장한 카드를 이어서 확인해요
+            처음이어도 여기서 바로 시작할 수 있어요
           </p>
         </div>
         {failure && (
