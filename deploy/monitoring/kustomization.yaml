@@ -1,0 +1,13 @@
+# 지표와 로그를 모아 Grafana Cloud로 보낸다(ADR-0038). 알림 규칙은 infra/tofu/grafana에 있다.
+# 보낼 곳의 주소와 토큰은 잠가서 secret.yaml로 만들고 resources에 더한다(deploy/README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - namespace.yaml
+  - alloy.yaml
+  - kube-state-metrics.yaml
+configMapGenerator:
+  - name: alloy
+    files:
+      - config.alloy

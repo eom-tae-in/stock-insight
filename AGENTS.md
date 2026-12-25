@@ -90,9 +90,11 @@
 | `services/market-data`, `services/trend-data`, `services/insight` | `go test ./...`, `go test -tags integration ./...`(Docker)                                                                           |
 | 맨 위 (경계)                                                      | `node .github/checks/boundaries.mjs`, `node --test .github/checks/*.test.mjs`                                                        |
 | `infra/tofu/server`                                               | `tofu init -backend=false`, `tofu validate`, `tofu test` ([방법](./infra/tofu/README.md))                                            |
+| `infra/tofu/grafana`                                              | `tofu init -backend=false`, `tofu validate`. 알림까지 보려면 k3d를 띄우고 `deploy/monitoring-check/run.sh`(Docker)                   |
 | `infra/local`                                                     | `docker compose -f infra/local/compose.yaml up --build --wait` 뒤 `infra/local/check.sh`(Docker)                                     |
 | `deploy`                                                          | `kubectl kustomize deploy/overlays/prod \| node .github/checks/manifests.mjs prod`, k3d로 띄우기([방법](./deploy/README.md), Docker) |
 | `e2e`                                                             | 전체를 띄운 뒤 `npm test` ([방법](./e2e/README.md))                                                                                  |
+| `load`                                                            | 부하 시험. PR마다 돌리지 않고 화면의 요청이나 조회를 크게 바꿨을 때 ([방법](./load/README.md), Docker)                               |
 | `contracts`                                                       | `npm run check`, `npm run lint:openapi`                                                                                              |
 
 - 바꾼 것에 필요한 검사만 돌린다. 문서만 바꿨으면 `npm run format:check`로 충분하다. 빌드에 필요한 환경 변수와 나머지 명령은 각 폴더의 README에 있다.

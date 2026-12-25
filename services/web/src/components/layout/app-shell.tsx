@@ -153,6 +153,8 @@ export function Avatar({ name }: { readonly name: string }) {
   )
 }
 
+// 화면이 모두 로그인한 사람마다 달라서, 링크가 보일 때 미리 받는 것(prefetch)에는 쓸 내용이 없다.
+// 서버의 CPU만 쓰므로 자주 보이는 링크에서는 끈다(ADR-0039).
 function NavItem({
   href,
   icon: Icon,
@@ -168,6 +170,7 @@ function NavItem({
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-current={current ? 'page' : undefined}
       className={cn(
         'flex h-[38px] items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
@@ -208,6 +211,7 @@ function TabBar() {
           <Link
             key={href}
             href={href}
+            prefetch={false}
             aria-current={current ? 'page' : undefined}
             className={cn(
               'flex h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium',

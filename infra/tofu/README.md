@@ -11,6 +11,7 @@ Oracle 서버 두 대, k3s, 도메인 연결, 백업 버킷을 [OpenTofu](https:
 | `server/cloud-init.yaml.tftpl` | 서버를 처음 켤 때 방화벽을 맞추고 k3s를 설치한다         |
 | `server/cloudflare.tf`         | HTTPS 터널, DNS, 백업 버킷                               |
 | `server/tests/`                | 무료 한도, 열린 포트, k3s 설정을 계정 없이 확인하는 검사 |
+| `grafana/`                     | Grafana Cloud의 알림 규칙, Discord 연결, 화면            |
 
 ## 검사
 
@@ -18,6 +19,7 @@ Oracle 서버 두 대, k3s, 도메인 연결, 백업 버킷을 [OpenTofu](https:
 cd infra/tofu/server
 export TF_VAR_state_passphrase=only-for-this-test-0000
 tofu init -backend=false && tofu validate && tofu test
+cd ../grafana && tofu init -backend=false && tofu validate
 ```
 
 ## 처음 만드는 순서
@@ -73,6 +75,23 @@ KUBECONFIG=~/.kube/stock-insight.yaml kubectl get nodes   # 두 대가 Ready
 ```
 
 그다음은 [배포 설정](../../deploy/README.md)의 "운영 서버에 처음 올리기"를 따른다.
+
+## 알림과 화면
+
+서버를 올린 뒤 한 번 한다. 규칙을 고쳤을 때도 3을 다시 실행한다. 정한 이유는 [ADR-0038](../../docs/adr/0038-observability-details.md)에 있다.
+
+1. **Grafana Cloud:** 무료로 가입한다. 만들어진 스택의 Details에서 Prometheus와 Loki의 주소와 사용자 번호를 본다. Access Policies에서 `metrics:write`, `logs:write` 권한만 가진 토큰을 만든다. 이 다섯 값이 Secret `alloy`가 된다([배포 설정](../../deploy/README.md)의 "운영 비밀값"). 주소는 `/api/prom/push`, `/loki/api/v1/push`까지 적는다.
+2. **Discord:** 알림을 받을 채널의 설정 → 연동 → 웹후크에서 주소를 만든다. 휴대폰에서 그 채널의 알림을 켠다.
+3. **규칙 넣기:** 스택의 Grafana에서 Administration → Service accounts에 Admin 권한 계정과 토큰을 만들고 실행한다. 상태 파일은 서버와 같은 버킷에 두므로 위의 `AWS_*`와 `TF_VAR_state_passphrase`도 필요하다.
+
+```bash
+cd infra/tofu/grafana
+export GRAFANA_URL=https://<스택>.grafana.net GRAFANA_AUTH=<토큰> GRAFANA_STACK_ID=<스택 번호>
+export TF_VAR_cloudflare_account_id=... TF_VAR_discord_webhook_url=...
+tofu init && tofu apply
+```
+
+처음 올린 날에는 백업과 수집이 한 번 끝날 때까지 알림이 몇 개 온다.
 
 ## 고칠 때
 

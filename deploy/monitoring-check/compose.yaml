@@ -1,0 +1,41 @@
+# Grafana Cloud와 Discord 대신 쓰는 것. deploy/monitoring-check/run.sh가 띄운다.
+name: stock-insight-monitoring
+services:
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: local-only
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+    volumes:
+      - ./datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+    ports: [127.0.0.1:3300:3000]
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+    ports: ['9190:9090']
+  loki:
+    image: grafana/loki:3.7.11
+    command: [-config.file=/etc/loki/local-config.yaml]
+    ports: ['3190:3100']
+  # 받은 웹훅을 그대로 적고, GET으로 물으면 모두 돌려준다.
+  discord:
+    image: node:24-slim
+    init: true
+    user: node
+    command:
+      - node
+      - -e
+      - |
+        const received = []
+        require('http').createServer(async (request, response) => {
+          if (request.method === 'GET') return response.end(received.join('\n'))
+          let body = ''
+          for await (const chunk of request) body += chunk
+          received.push(body)
+          response.writeHead(204).end()
+        }).listen(8080)
+    ports: [127.0.0.1:3380:8080]

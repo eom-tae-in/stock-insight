@@ -1,0 +1,120 @@
+# 알림 규칙. 조건에 맞는 것이 하나라도 나오면 Discord로 알린다(ADR-0038).
+#   source   metrics(PromQL) 또는 logs(LogQL)
+#   expr     평소에는 결과가 없고 문제가 있을 때만 결과가 나오게 쓴다
+#   for      이만큼 이어져야 알린다
+#   summary  휴대폰에 보이는 문장
+- name: 서비스 중단
+  source: metrics
+  expr: >-
+    min by (app) (
+    label_replace(kube_deployment_status_replicas_available{namespace=~"stock-insight|edge"}, "app", "$1", "deployment", "(.+)")
+    or label_replace(kube_statefulset_status_replicas_ready{namespace="stock-insight"}, "app", "$1", "statefulset", "(.+)")
+    ) < 1
+  for: 3m
+  summary: '{{ $labels.app }}이(가) 꺼져 있다'
+
+- name: 사이트 접속 안 됨
+  source: metrics
+  expr: max(probe_success{job="integrations/blackbox/site"}) < 1
+  for: 3m
+  summary: 밖에서 사이트가 열리지 않는다. 서비스가 멀쩡하면 Cloudflare와 터널을 본다
+
+# 서버가 멈추면 그 서버의 지표가 끊긴다. 둘 다 멈추거나 수집이 멈춰도 알린다.
+- name: 서버 중단
+  source: metrics
+  expr: (count(count by (node) (up{job="integrations/unix"} == 1)) or vector(0)) < 2
+  for: 5m
+  summary: '지표를 보내는 서버가 2대가 아니라 {{ $values.A.Value }}대다. 서버나 수집(alloy)이 멈췄다'
+
+- name: 상태 지표 끊김
+  source: metrics
+  expr: absent(up{job="kube-state-metrics"} == 1)
+  for: 10m
+  summary: kube-state-metrics가 멈춰 서비스 중단과 백업 실패를 알 수 없다
+
+- name: 계속 다시 켜짐
+  source: metrics
+  expr: increase(kube_pod_container_status_restarts_total[30m]) > 3
+  for: 0s
+  summary: '{{ $labels.pod }}의 {{ $labels.container }}이(가) 30분 동안 4번 넘게 다시 켜졌다'
+
+- name: 메모리 부족
+  source: metrics
+  expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+  for: 10m
+  summary: '{{ $labels.node }}의 남은 메모리가 10%보다 적다'
+
+- name: 디스크 부족
+  source: metrics
+  expr: >-
+    node_filesystem_avail_bytes{mountpoint="/"}
+    / node_filesystem_size_bytes{mountpoint="/"} < 0.2
+  for: 10m
+  summary: '{{ $labels.node }}의 남은 디스크가 20%보다 적다'
+
+- name: 오류 응답 늘어남
+  source: metrics
+  expr: >-
+    sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[10m]))
+    / sum by (service) (rate(traefik_service_requests_total[10m])) > 0.05
+    and sum by (service) (increase(traefik_service_requests_total{code=~"5.."}[10m])) > 10
+  for: 5m
+  summary: '{{ $labels.service }}의 응답 가운데 5% 넘게 오류다'
+
+- name: 이벤트 밀림
+  source: metrics
+  expr: rabbitmq_detailed_queue_messages_ready{queue!~".+[.]dead"} > 1000
+  for: 15m
+  summary: '{{ $labels.queue }} 큐에 이벤트가 {{ $values.A.Value }}개 밀려 있다'
+
+- name: 처리하지 못한 이벤트
+  source: metrics
+  expr: rabbitmq_detailed_queue_messages_ready{queue=~".+[.]dead"} > 0
+  for: 0s
+  summary: '{{ $labels.queue }}에 처리하지 못한 이벤트가 {{ $values.A.Value }}개 있다'
+
+# 매일 새벽 3시에 돈다. 일요일에는 복구까지 해야 성공이다. 한 번도 성공하지 않았으면 만든 때부터 센다.
+- name: 백업 실패
+  source: metrics
+  expr: >-
+    time() - (kube_cronjob_status_last_successful_time{cronjob="postgres"}
+    or kube_cronjob_created{cronjob="postgres"}) > 28 * 3600
+  for: 0s
+  summary: DB 백업이나 복구 확인이 28시간 넘게 성공하지 못했다
+
+- name: 변경 기록 백업 실패
+  source: logs
+  expr: >-
+    sum(count_over_time({namespace="stock-insight", app="postgres"}
+    |= "archive command failed" [15m])) > 3
+  for: 0s
+  summary: DB의 변경 기록을 백업 저장소에 올리지 못하고 있다. 이대로 서버를 잃으면 그 사이의 변경을 잃는다
+
+- name: 공급원 실패나 한도
+  source: logs
+  expr: >-
+    sum by (app) (count_over_time({namespace="stock-insight", app=~"market-data|trend-data"}
+    |~ "provider rests|provider quota is used up|yahoo is blocking|collection failed" [30m])) > 0
+  for: 0s
+  summary: '{{ $labels.app }}이(가) 공급원에서 데이터를 받지 못했거나 한도를 다 썼다'
+
+- name: 메일 발송 실패
+  source: logs
+  expr: >-
+    sum(count_over_time({namespace="stock-insight", app="analysis"}
+    |= "메일 서버를 쓸 수 없어" [30m])) > 0
+  for: 0s
+  summary: 주간 요약 메일을 보내지 못하고 있다
+
+# 명절에는 증시가 일주일 가까이 쉰다.
+- name: 국내 주가 수집 지연
+  source: logs
+  expr: absent_over_time({namespace="stock-insight", app="market-data"} |= "kr day saved" [7d]) > 0
+  for: 0s
+  summary: 일주일 동안 새 국내 주가를 하나도 저장하지 못했다
+
+- name: 관심도 수집 지연
+  source: logs
+  expr: absent_over_time({namespace="stock-insight", app="trend-data"} |= "series saved" [2d]) > 0
+  for: 0s
+  summary: 이틀 동안 새 관심도를 하나도 저장하지 못했다. 저장된 키워드가 없어도 온다

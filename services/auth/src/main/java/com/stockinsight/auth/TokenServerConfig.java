@@ -187,9 +187,13 @@ class TokenServerConfig {
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC);
     }
 
+    /**
+     * 사람의 비밀번호가 아니라 서비스끼리 쓰는 긴 난수(deploy/README.md)만 확인한다. 추측할 수 없는 값이고 저장하지도 않아
+     * 일부러 느리게 할 까닭이 없다. 기본 강도면 토큰을 갱신할 때마다 CPU를 수십 ms 쓴다(ADR-0039).
+     */
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(4);
     }
 
     @Bean

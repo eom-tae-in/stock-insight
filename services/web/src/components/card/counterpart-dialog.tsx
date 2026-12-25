@@ -217,6 +217,7 @@ export function CounterpartDialog({
           무엇을 고를지 모르겠으면{' '}
           <Link
             href={discoverHref(subject.collection, subject.seriesKey)}
+            prefetch={false}
             className="text-brand-text inline-flex items-center font-medium underline underline-offset-2 max-md:min-h-10"
           >
             관계 높은 {other} 찾기

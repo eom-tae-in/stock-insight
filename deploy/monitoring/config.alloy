@@ -1,0 +1,178 @@
+// 이 서버에 떠 있는 파드
+discovery.kubernetes "pods" {
+	role = "pod"
+
+	selectors {
+		role  = "pod"
+		field = "spec.nodeName=" + sys.env("NODE_NAME")
+	}
+}
+
+// ---- 로그 ----
+discovery.relabel "logs" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "namespace"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_name"]
+		regex         = "([^;]+);.*|;(.+)"
+		replacement   = "$1$2"
+		target_label  = "app"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_name"]
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+		separator     = "/"
+		replacement   = "/var/log/pods/*$1/*.log"
+		target_label  = "__path__"
+	}
+}
+
+local.file_match "logs" {
+	path_targets = discovery.relabel.logs.output
+}
+
+loki.source.file "logs" {
+	targets    = local.file_match.logs.targets
+	forward_to = [loki.process.logs.receiver]
+}
+
+loki.process "logs" {
+	stage.cri { }
+	// 파일 이름에는 파드 번호가 들어 있어, 켤 때마다 새 묶음이 생긴다.
+	stage.label_drop {
+		values = ["filename"]
+	}
+	forward_to = [loki.write.cloud.receiver]
+}
+
+loki.write "cloud" {
+	endpoint {
+		url = sys.env("LOGS_URL")
+
+		basic_auth {
+			username = sys.env("LOGS_USER")
+			password = sys.env("TOKEN")
+		}
+	}
+}
+
+// ---- 지표 ----
+prometheus.exporter.unix "server" {
+	procfs_path    = "/host/proc"
+	sysfs_path     = "/host/sys"
+	rootfs_path    = "/host"
+	set_collectors = ["cpu", "meminfo", "filesystem", "loadavg"]
+
+	filesystem {
+		mount_points_exclude = "^/.+"
+	}
+}
+
+prometheus.scrape "server" {
+	targets    = prometheus.exporter.unix.server.targets
+	forward_to = [prometheus.relabel.keep.receiver]
+}
+
+// 컨테이너마다 쓴 CPU와 메모리
+prometheus.scrape "kubelet" {
+	targets           = [{"__address__" = sys.env("NODE_IP") + ":10250"}]
+	job_name          = "kubelet"
+	scheme            = "https"
+	metrics_path      = "/metrics/resource"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+	tls_config {
+		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	}
+	forward_to = [prometheus.relabel.keep.receiver]
+}
+
+discovery.relabel "metrics" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_number"]
+		regex         = "kube-state-metrics;8080|traefik;9100|cloudflared;2000|rabbitmq;15692"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+		target_label  = "job"
+	}
+	// 큐마다의 개수는 따로 물어야 준다.
+	rule {
+		source_labels = ["job"]
+		regex         = "rabbitmq"
+		replacement   = "/metrics/detailed"
+		target_label  = "__metrics_path__"
+	}
+
+	rule {
+		source_labels = ["job"]
+		regex         = "rabbitmq"
+		replacement   = "queue_coarse_metrics"
+		target_label  = "__param_family"
+	}
+}
+
+prometheus.scrape "pods" {
+	targets      = discovery.relabel.metrics.output
+	honor_labels = true
+	forward_to   = [prometheus.relabel.keep.receiver]
+}
+
+// 사용자처럼 밖의 주소로 들어와 본다. DNS, Cloudflare, 터널까지 함께 확인된다.
+prometheus.exporter.blackbox "site" {
+	config = "{ modules: { page: { prober: http, timeout: 10s } } }"
+
+	target {
+		name    = "site"
+		address = sys.env("SITE_URL")
+		module  = "page"
+	}
+}
+
+prometheus.scrape "site" {
+	targets    = prometheus.exporter.blackbox.site.targets
+	forward_to = [prometheus.relabel.keep.receiver]
+}
+
+// 알림과 화면에 쓰는 것만 보낸다. 무료 한도는 지표 1만 줄이다.
+prometheus.relabel "keep" {
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|probe_success|node_(cpu_seconds_total|load1|memory_(MemAvailable|MemTotal)_bytes|filesystem_(avail|size)_bytes)|(container|pod)_(cpu_usage_seconds_total|memory_working_set_bytes)|kube_((deployment|statefulset)_(status_replicas_(available|ready)|(spec_)?replicas)|pod_container_status_restarts_total|cronjob_(created|status_last_(schedule|successful)_time))|traefik_service_(requests_total|request_duration_seconds_(sum|count))|cloudflared_tunnel_ha_connections|rabbitmq_detailed_queue_messages_(ready|unacked)"
+		action        = "keep"
+	}
+
+	// 파드의 지표처럼 이미 서버 이름이 있으면 그대로 둔다.
+	rule {
+		source_labels = ["node"]
+		regex         = ""
+		target_label  = "node"
+		replacement   = sys.env("NODE_NAME")
+	}
+	forward_to = [prometheus.remote_write.cloud.receiver]
+}
+
+prometheus.remote_write "cloud" {
+	endpoint {
+		url = sys.env("METRICS_URL")
+
+		basic_auth {
+			username = sys.env("METRICS_USER")
+			password = sys.env("TOKEN")
+		}
+	}
+}

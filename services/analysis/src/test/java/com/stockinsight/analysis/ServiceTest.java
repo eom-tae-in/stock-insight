@@ -130,6 +130,7 @@ abstract class ServiceTest {
         registry.add("MAIL_FROM", () -> "no-reply@example.com");
         registry.add("WEB_URL", () -> "https://web.example");
         registry.add("WEEKLY_MAIL_SCHEDULE", () -> "-"); // 검사가 직접 부른다
+        registry.add("POPULAR_KEEP", () -> "0s"); // 저장한 것이 바로 보이는지 확인한다
         registry.add("INSIGHT_URL", () -> SERVICES.url("/insight"));
     }
 

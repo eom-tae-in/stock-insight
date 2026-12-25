@@ -97,6 +97,7 @@ export function PairCard({
           {/* 카드 어디를 눌러도 열리게 링크를 카드만큼 넓힌다. */}
           <Link
             href={href}
+            prefetch={false}
             aria-label={counterpart ? `${title} × ${counterpart}` : title}
             className="after:absolute after:inset-0 after:rounded-lg"
           >

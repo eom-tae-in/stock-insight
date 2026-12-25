@@ -32,6 +32,12 @@ spec:
                 values: [analysis, market-data, trend-data, insight]
       ports:
         - port: 5672
+    # 큐에 쌓인 개수를 재는 곳(deploy/monitoring)
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports:
+        - port: 15692
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
