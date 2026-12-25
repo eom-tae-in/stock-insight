@@ -71,11 +71,19 @@ done
 echo "통과 알림에 쓰는 지표가 모두 들어옴"
 
 # 한 요청이 거친 서비스가 추적 하나로 이어지는지 본다. 운영과 달리 모두 남긴다.
-kube -n stock-insight set env deployment --selector app.kubernetes.io/component=service \
-  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy.monitoring:4318/v1/traces OTEL_TRACES_SAMPLER_ARG=1 >/dev/null
-for service in web api-gateway auth analysis market-data trend-data insight; do
-  kube -n stock-insight rollout status "deployment/$service" --timeout 300s >/dev/null
-done
+# auth는 켤 때마다 k3d용 서명 열쇠를 새로 만든다. 먼저 바꾸고 옛 파드가 사라진 뒤 나머지를 켜야 로그인이 된다.
+trace_on() { # 서비스들
+  for service in "$@"; do
+    kube -n stock-insight set env "deployment/$service" OTEL_TRACES_SAMPLER_ARG=1 \
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy.monitoring:4318/v1/traces >/dev/null
+  done
+  for service in "$@"; do
+    kube -n stock-insight rollout status "deployment/$service" --timeout 300s >/dev/null
+  done
+  while kube -n stock-insight get pods --no-headers | grep -q Terminating; do sleep 1; done
+}
+trace_on auth
+trace_on web api-gateway analysis market-data trend-data insight
 node ../../load/users.mjs 1 >/dev/null
 node traces.mjs
 
