@@ -34,15 +34,16 @@ go test ./...                     # 단위 검사
 go test -tags integration ./...   # 빈 PostgreSQL에 Flyway를 적용하고 확인. Docker 필요
 ```
 
-| 환경 변수                              | 내용                                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                         | `postgres://<계정>:<비밀번호>@<주소>:<포트>/insight`                                        |
-| `OIDC_ISSUER`, `OIDC_JWKS_URI`         | 토큰을 발급한 곳과 서명 열쇠의 주소                                                         |
-| `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET` | 다른 서비스를 부를 토큰을 받는 주소와 비밀값                                                |
-| `RABBITMQ_URL`                         | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 보낸 쪽에 남는다 |
-| `MARKET_DATA_URL`, `TREND_DATA_URL`    | 시계열을 받을 주소                                                                          |
-| `ANTHROPIC_API_KEY`                    | 없어도 된다. 없으면 국내 종목만 찾는다. 있으면 쓴 만큼 돈을 낸다                            |
-| `ANTHROPIC_MONTHLY_BUDGET_USD`         | 한 달에 Claude에 쓸 수 있는 가장 큰 돈. 기본 1                                              |
+| 환경 변수                              | 내용                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                         | `postgres://<계정>:<비밀번호>@<주소>:<포트>/insight`                                            |
+| `OIDC_ISSUER`, `OIDC_JWKS_URI`         | 토큰을 발급한 곳과 서명 열쇠의 주소                                                             |
+| `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET` | 다른 서비스를 부를 토큰을 받는 주소와 비밀값                                                    |
+| `RABBITMQ_URL`                         | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 보낸 쪽에 남는다     |
+| `MARKET_DATA_URL`, `TREND_DATA_URL`    | 시계열을 받을 주소                                                                              |
+| `ANTHROPIC_API_KEY`                    | 없어도 된다. 없으면 국내 종목만 찾는다. 있으면 쓴 만큼 돈을 낸다                                |
+| `ANTHROPIC_MONTHLY_BUDGET_USD`         | 한 달에 Claude에 쓸 수 있는 가장 큰 돈. 기본 1                                                  |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`   | 요청 추적을 보낼 주소. 없으면 보내지 않는다([ADR-0040](../../docs/adr/0040-request-tracing.md)) |
 
 처리하지 못한 이벤트는 큐 `insight.dead`에 30일 남는다.
 

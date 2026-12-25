@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/eom-tae-in/stock-insight/services/market-data/internal/tracing"
 )
 
 const (
@@ -25,7 +26,7 @@ type Auth struct{ verifier *oidc.IDTokenVerifier }
 
 // NewAuth는 jwksURI의 열쇠로 서명을, issuer와 받는 곳과 만료를 확인한다. 열쇠는 처음 쓸 때 받아 둔다.
 func NewAuth(ctx context.Context, issuer, jwksURI string) *Auth {
-	client := &http.Client{Timeout: 5 * time.Second}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: tracing.Transport()}
 	keys := oidc.NewRemoteKeySet(oidc.ClientContext(ctx, client), jwksURI)
 	return &Auth{oidc.NewVerifier(issuer, keys, &oidc.Config{ClientID: audience})}
 }
@@ -53,7 +54,7 @@ func (a *Auth) check(r *http.Request, scopes []string) error {
 	if err != nil {
 		if strings.Contains(err.Error(), "fetching keys") {
 			// auth에 닿지 못한 것이다. 401로 답하면 멀쩡한 로그인이 끊긴다.
-			slog.Error("signing keys are not reachable", "error", err)
+			slog.ErrorContext(r.Context(), "signing keys are not reachable", "error", err)
 			return &problem{status: http.StatusServiceUnavailable, code: "UPSTREAM_UNAVAILABLE", retryAfter: time.Second}
 		}
 		return denied

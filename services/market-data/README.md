@@ -34,15 +34,16 @@ go test ./...                     # 단위 검사
 go test -tags integration ./...   # 빈 PostgreSQL에 Flyway를 적용하고 확인. Docker 필요
 ```
 
-| 환경 변수                                                  | 내용                                                                                   |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                             | `postgres://<계정>:<비밀번호>@<주소>:<포트>/market_data`                               |
-| `OIDC_ISSUER`, `OIDC_JWKS_URI`                             | 토큰을 발급한 곳과 서명 열쇠의 주소                                                    |
-| `RABBITMQ_URL`                                             | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 DB에 쌓인다 |
-| `ANALYSIS_URL`, `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`     | 켤 때와 하루 한 번 구독을 맞출 때 쓴다. `ANALYSIS_URL`이 없으면 맞추지 않는다          |
-| `FSC_SERVICE_KEY`                                          | 공공데이터포털의 일반 인증키(Decoding). 없으면 국내를 받지 않는다                      |
-| `US_COLLECTION`                                            | `on`이면 미국을 받는다                                                                 |
-| `FSC_BASE_URL`, `YAHOO_BASE_URL`, `NASDAQ_TRADER_BASE_URL` | 가짜 공급원을 쓸 때만 바꾼다                                                           |
+| 환경 변수                                                  | 내용                                                                                            |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                             | `postgres://<계정>:<비밀번호>@<주소>:<포트>/market_data`                                        |
+| `OIDC_ISSUER`, `OIDC_JWKS_URI`                             | 토큰을 발급한 곳과 서명 열쇠의 주소                                                             |
+| `RABBITMQ_URL`                                             | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 DB에 쌓인다          |
+| `ANALYSIS_URL`, `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`     | 켤 때와 하루 한 번 구독을 맞출 때 쓴다. `ANALYSIS_URL`이 없으면 맞추지 않는다                   |
+| `FSC_SERVICE_KEY`                                          | 공공데이터포털의 일반 인증키(Decoding). 없으면 국내를 받지 않는다                               |
+| `US_COLLECTION`                                            | `on`이면 미국을 받는다                                                                          |
+| `FSC_BASE_URL`, `YAHOO_BASE_URL`, `NASDAQ_TRADER_BASE_URL` | 가짜 공급원을 쓸 때만 바꾼다                                                                    |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`                       | 요청 추적을 보낼 주소. 없으면 보내지 않는다([ADR-0040](../../docs/adr/0040-request-tracing.md)) |
 
 | 이벤트                                  | 방향                                       | 때                                                  |
 | --------------------------------------- | ------------------------------------------ | --------------------------------------------------- |

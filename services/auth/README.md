@@ -19,19 +19,20 @@ Java 21이 필요하다.
 ./gradlew --no-daemon integrationTest   # 가짜 소셜 로그인으로 전체 흐름을 확인. Docker 필요
 ```
 
-| 환경 변수                                         | 내용                                                                           |
-| ------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `DB_URL`                                          | `jdbc:postgresql://<주소>:<포트>/auth`                                         |
-| `DB_USERNAME`, `DB_PASSWORD`                      | 이 서비스의 DB 계정                                                            |
-| `AUTH_ISSUER`                                     | 브라우저가 이 서비스를 여는 주소. 토큰의 발급자다                              |
-| `AUTH_SIGNING_KEY`                                | 토큰에 서명하는 RSA 비밀 열쇠(PKCS#8 PEM, 2048비트 이상). 줄바꿈이 없어도 된다 |
-| `AUTH_ALLOW_TEMPORARY_SIGNING_KEY`                | `true`면 열쇠가 없을 때 임시로 만든다. 로컬과 검사에서만 쓴다                  |
-| `AUTH_WEB_CLIENT_SECRET`                          | `web`의 비밀값                                                                 |
-| `AUTH_WEB_REDIRECT_URI`, `AUTH_WEB_HOME_URI`      | 로그인 뒤, 로그아웃 뒤 돌아갈 `web`의 주소. 약관 주소도 이것으로 만든다        |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`        | 공급자의 앱 키. `KAKAO_`, `NAVER_`도 같다                                      |
-| `AUTH_<서비스>_CLIENT_SECRET`                     | 서비스 토큰을 받을 서비스의 비밀값. 없으면 그 서비스는 받지 못한다             |
-| `AUTH_ACCESS_TOKEN_TTL`, `AUTH_REFRESH_TOKEN_TTL` | 토큰의 시간. 기본 10분, 8시간                                                  |
-| `ANALYSIS_URL`                                    | 탈퇴한 사람의 데이터를 지울 `analysis`의 주소                                  |
+| 환경 변수                                         | 내용                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DB_URL`                                          | `jdbc:postgresql://<주소>:<포트>/auth`                                                          |
+| `DB_USERNAME`, `DB_PASSWORD`                      | 이 서비스의 DB 계정                                                                             |
+| `AUTH_ISSUER`                                     | 브라우저가 이 서비스를 여는 주소. 토큰의 발급자다                                               |
+| `AUTH_SIGNING_KEY`                                | 토큰에 서명하는 RSA 비밀 열쇠(PKCS#8 PEM, 2048비트 이상). 줄바꿈이 없어도 된다                  |
+| `AUTH_ALLOW_TEMPORARY_SIGNING_KEY`                | `true`면 열쇠가 없을 때 임시로 만든다. 로컬과 검사에서만 쓴다                                   |
+| `AUTH_WEB_CLIENT_SECRET`                          | `web`의 비밀값                                                                                  |
+| `AUTH_WEB_REDIRECT_URI`, `AUTH_WEB_HOME_URI`      | 로그인 뒤, 로그아웃 뒤 돌아갈 `web`의 주소. 약관 주소도 이것으로 만든다                         |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`        | 공급자의 앱 키. `KAKAO_`, `NAVER_`도 같다                                                       |
+| `AUTH_<서비스>_CLIENT_SECRET`                     | 서비스 토큰을 받을 서비스의 비밀값. 없으면 그 서비스는 받지 못한다                              |
+| `AUTH_ACCESS_TOKEN_TTL`, `AUTH_REFRESH_TOKEN_TTL` | 토큰의 시간. 기본 10분, 8시간                                                                   |
+| `ANALYSIS_URL`                                    | 탈퇴한 사람의 데이터를 지울 `analysis`의 주소                                                   |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`              | 요청 추적을 보낼 주소. 없으면 보내지 않는다([ADR-0040](../../docs/adr/0040-request-tracing.md)) |
 
 서명 열쇠는 `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`로 만든다.
 

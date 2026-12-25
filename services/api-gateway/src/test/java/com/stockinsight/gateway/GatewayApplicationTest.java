@@ -77,10 +77,21 @@ class GatewayApplicationTest {
 
     @Test
     void userHeadersFromOutsideAreRemoved() throws Exception {
-        get("/api/v1/usage", SERVICES.token(), "X-User-Id", "someone", "X-Admin", "true", "X-Correlation-Id", "fake");
+        get("/api/v1/usage", SERVICES.token(), "X-User-Id", "someone", "X-Admin", "true");
         assertThat(SERVICES.lastHeaders).doesNotContainKeys("X-user-id", "X-admin");
-        assertThat(SERVICES.lastHeaders.getFirst("X-Correlation-Id")).isNotEqualTo("fake");
         assertThat(SERVICES.lastHeaders.getFirst("Authorization")).startsWith("Bearer ");
+    }
+
+    @Test
+    void theTraceContinuesToTheService() throws Exception {
+        String traceId = "0af7651916cd43dd8448eb211c80319c";
+        for (String kept : List.of("01", "00")) {
+            get("/api/v1/usage", SERVICES.token(), "traceparent", "00-" + traceId + "-b7ad6b7169203331-" + kept);
+            assertThat(SERVICES.lastHeaders.getFirst("traceparent")).matches("00-" + traceId + "-[0-9a-f]{16}-" + kept);
+        }
+        // 무엇을 남길지는 web이 정한다. 번호 없이 온 요청은 남기지 않는다.
+        get("/api/v1/usage", SERVICES.token());
+        assertThat(SERVICES.lastHeaders.getFirst("traceparent")).doesNotContain(traceId).doesNotEndWith("-01");
     }
 
     @Test

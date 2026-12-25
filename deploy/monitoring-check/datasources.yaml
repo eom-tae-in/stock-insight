@@ -14,3 +14,10 @@ datasources:
       access: proxy,
       url: 'http://loki:3100',
     }
+  - {
+      name: 추적,
+      uid: grafanacloud-traces,
+      type: tempo,
+      access: proxy,
+      url: 'http://tempo:3200',
+    }

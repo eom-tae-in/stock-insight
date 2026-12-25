@@ -3,6 +3,8 @@ server:
 spring:
   application:
     name: api-gateway
+  reactor:
+    context-propagation: auto # 로그에도 추적 번호가 남는다
   security:
     oauth2:
       resourceserver:
@@ -47,6 +49,19 @@ spring:
 gateway:
   requests-per-minute: ${REQUESTS_PER_MINUTE:120}
 management:
+  # 한 요청을 서비스마다 같은 추적 번호로 잇는다. 무엇을 남길지는 web이 정하고 여기서는 따르기만 한다(ADR-0040).
+  # 보낼 곳은 OTEL_EXPORTER_OTLP_TRACES_ENDPOINT로 받는다. 없으면 번호만 잇는다.
+  opentelemetry:
+    tracing:
+      sampler: parent-based-always-off
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  observations:
+    enable:
+      spring.security: false
+      tasks: false
   endpoints:
     web:
       exposure:

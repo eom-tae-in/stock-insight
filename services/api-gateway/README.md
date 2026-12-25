@@ -1,6 +1,6 @@
 # api-gateway
 
-하나뿐인 API 입구다. 토큰을 검증하고 요청 번호(`X-Correlation-Id`)를 붙여 뒤의 서비스로 넘긴다.
+하나뿐인 API 입구다. 토큰을 검증하고 뒤의 서비스로 넘긴다.
 
 - 토큰의 서명, 만료, 발급자, 대상을 확인하고 사용자 토큰만 통과시킨다. 실패하면 401이나 403이다.
 - `/api/v1/admin/`은 `admin` 표시가 있는 토큰만 통과시킨다. 뒤의 서비스도 다시 확인한다.
@@ -26,13 +26,14 @@ Java 21이 필요하다.
 ./gradlew --no-daemon integrationTest   # Redis로 요청 수 제한 확인. Docker 필요
 ```
 
-| 환경 변수                                                                      | 내용                                                |
-| ------------------------------------------------------------------------------ | --------------------------------------------------- |
-| `OIDC_ISSUER`                                                                  | 토큰의 발급자. `auth`의 `AUTH_ISSUER`와 같아야 한다 |
-| `OIDC_JWKS_URI`                                                                | 공개키 주소. `auth`의 `/oauth2/jwks`                |
-| `REDIS_URL`                                                                    | 요청 수를 세는 Redis                                |
-| `AUTH_URL`, `ANALYSIS_URL`, `MARKET_DATA_URL`, `TREND_DATA_URL`, `INSIGHT_URL` | 서비스 주소                                         |
-| `REQUESTS_PER_MINUTE`                                                          | 사용자나 IP마다 1분에 받을 요청 수. 기본 120        |
+| 환경 변수                                                                      | 내용                                                                                            |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `OIDC_ISSUER`                                                                  | 토큰의 발급자. `auth`의 `AUTH_ISSUER`와 같아야 한다                                             |
+| `OIDC_JWKS_URI`                                                                | 공개키 주소. `auth`의 `/oauth2/jwks`                                                            |
+| `REDIS_URL`                                                                    | 요청 수를 세는 Redis                                                                            |
+| `AUTH_URL`, `ANALYSIS_URL`, `MARKET_DATA_URL`, `TREND_DATA_URL`, `INSIGHT_URL` | 서비스 주소                                                                                     |
+| `REQUESTS_PER_MINUTE`                                                          | 사용자나 IP마다 1분에 받을 요청 수. 기본 120                                                    |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`                                           | 요청 추적을 보낼 주소. 없으면 보내지 않는다([ADR-0040](../../docs/adr/0040-request-tracing.md)) |
 
 ## 기술
 

@@ -11,6 +11,8 @@ secretGenerator:
       - METRICS_USER=local
       - LOGS_URL=http://host.k3d.internal:3190/loki/api/v1/push
       - LOGS_USER=local
+      - TRACES_URL=http://host.k3d.internal:4390
+      - TRACES_USER=local
       - TOKEN=local
 patches:
   - target: { kind: DaemonSet, name: alloy }

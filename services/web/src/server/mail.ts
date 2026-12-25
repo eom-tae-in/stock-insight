@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { oidcConfig } from './oidc/config'
+import { logError, tracedFetch } from './tracing'
 
 /**
  * 브라우저의 IP. api-gateway가 로그인하지 않은 요청을 IP마다 센다.
@@ -24,7 +25,7 @@ export async function forwardMailLink(
 ): Promise<Response> {
   const token = request.nextUrl.searchParams.get('token') ?? ''
   try {
-    const response = await fetch(
+    const response = await tracedFetch(
       new URL(`/api/v1/weekly-mail/${action}`, oidcConfig().gateway),
       {
         method: 'POST',
@@ -47,7 +48,7 @@ export async function forwardMailLink(
       },
     })
   } catch (error: unknown) {
-    console.error('메일의 링크를 처리하지 못했다', error)
+    logError('메일의 링크를 처리하지 못했다', error)
     return Response.json({ error: 'SERVICE_UNAVAILABLE' }, { status: 503 })
   }
 }

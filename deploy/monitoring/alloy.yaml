@@ -1,4 +1,15 @@
-# 서버마다 하나씩 떠서 그 서버의 것만 모은다.
+# 서버마다 하나씩 떠서 그 서버의 것만 모은다. 추적은 서비스가 이 주소로 보내면 받는다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: alloy
+spec:
+  selector:
+    app.kubernetes.io/name: alloy
+  internalTrafficPolicy: Local # 같은 서버의 Alloy로 보낸다
+  ports:
+    - port: 4318
+---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -66,7 +77,7 @@ spec:
               value: https://example.com/login
             - name: GOMEMLIMIT
               value: 200MiB
-          # METRICS_URL, METRICS_USER, LOGS_URL, LOGS_USER, TOKEN
+          # METRICS_URL, METRICS_USER, LOGS_URL, LOGS_USER, TRACES_URL, TRACES_USER, TOKEN
           envFrom:
             - secretRef: { name: alloy }
           securityContext:
@@ -75,6 +86,7 @@ spec:
             capabilities: { drop: [ALL] }
           ports:
             - containerPort: 12345
+            - containerPort: 4318
           readinessProbe:
             httpGet: { path: /-/ready, port: 12345 }
           resources:

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { OidcError, authCookieName } from './config'
 import { readSession } from './session'
+import { logError } from '../tracing'
 
 export async function requestSession() {
   const session = await readSession(
@@ -18,7 +19,7 @@ export async function isSignedIn(): Promise<boolean> {
     return true
   } catch (error: unknown) {
     if (!(error instanceof OidcError && error.status === 401))
-      console.error('세션을 읽지 못했다', error)
+      logError('세션을 읽지 못했다', error)
     return false
   }
 }

@@ -11,7 +11,7 @@
 
 - 답이 필요 없는 알림만 RabbitMQ로 보낸다. exchange는 보내는 서비스마다 하나(`analysis.events`, `market-data.events`, `trend-data.events`), 큐는 받는 서비스마다 하나다.
 - 이벤트 종류: 구독 변경, 조회됨, 주가 갱신 완료(수집 1회에 1건), 관심도 갱신 완료, 분할 감지
-- 형식은 JSON이고 JSON Schema로 정의한다. 봉투는 `event_id`, `type`, `version`, `occurred_at`이다. 스키마는 `contracts/<보내는 서비스>/events/`에 두고 항목은 추가만 한다.
+- 형식은 JSON이고 JSON Schema로 정의한다. 봉투는 `event_id`, `type`, `version`, `occurred_at`이다. 스키마는 `contracts/<보내는 서비스>/events/`에 두고 항목은 추가만 한다. 사용자의 요청에서 나온 이벤트는 AMQP 머리글 `traceparent`에 추적 번호를 싣는다([ADR-0040](./0040-request-tracing.md)). 없어도 처리한다.
 - **보내는 쪽:** 업무 데이터와 outbox를 한 트랜잭션에 저장하고, 따로 도는 relay가 발행 확인을 받은 뒤 완료로 표시한다. 완료된 행은 7일 뒤 지운다.
 - **받는 쪽:** inbox로 중복을 거르고 처리한 뒤 직접 ack한다. inbox는 30일 뒤 지운다.
 - 처리에 계속 실패한 메시지는 DLQ로 보내고, 30일이 지나면 버린다.

@@ -10,8 +10,8 @@
 | `overlays/e2e/`     | k3d용. 가짜 소셜 로그인과 우편함, 시험용 비밀값                          |
 | `overlays/prod/`    | 운영용. 주소는 도메인을 산 뒤 채운다. 이미지 버전은 `images/`에만 적는다 |
 | `edge/`             | 밖에서 들어오는 길. Cloudflare 터널과 Traefik                            |
-| `monitoring/`       | 로그와 지표를 모아 Grafana Cloud로 보낸다                                |
-| `monitoring-check/` | k3d에서 장애를 내고 알림이 오는지 본다                                   |
+| `monitoring/`       | 로그, 지표, 추적을 모아 Grafana Cloud로 보낸다                           |
+| `monitoring-check/` | k3d에서 장애를 내 알림이 오는지, 추적이 이어지는지 본다                  |
 | `argocd/`           | Argo CD와 배포 알림, Argo CD가 읽을 폴더 목록                            |
 | `backup-check.sh`   | k3d에서 백업과 복구를 끝까지 해 본다                                     |
 | `sealed-secrets/`   | 잠근 비밀값을 클러스터 안에서만 푸는 프로그램                            |
@@ -30,7 +30,7 @@ deploy/k3d.sh up                                   # 모두 준비될 때까지 
 E2E_TARGET=k3d infra/local/check.sh                # 서비스 상태와 DB 경계 확인
 (cd e2e && npm ci && E2E_TARGET=k3d npm test)      # 핵심 흐름
 deploy/backup-check.sh                             # 백업과 복구. DB를 지웠다가 되살린다
-deploy/monitoring-check/run.sh                     # 장애를 내고 알림 확인. OpenTofu도 필요하다
+deploy/monitoring-check/run.sh                     # 추적과 알림 확인. OpenTofu도 필요하다
 deploy/k3d.sh down                                 # 끄고 지운다
 ```
 
@@ -86,7 +86,7 @@ kubectl create secret generic auth -n stock-insight --from-env-file=auth.env --d
 
 - 터널 토큰은 이름공간이 다르다. `tofu output -raw tunnel_token`을 `edge` 이름공간의 Secret `cloudflared`에 `TUNNEL_TOKEN`으로 넣어 잠근다.
 - 관측에 쓰는 Secret 두 개도 이름공간이 다르다. 파일은 각 폴더의 `secret.yaml`에 두고 그 폴더의 `kustomization.yaml`에 더한다.
-  - `monitoring`의 `alloy`: `METRICS_URL`, `METRICS_USER`, `LOGS_URL`, `LOGS_USER`, `TOKEN`. 어디서 얻는지는 [Grafana 설정](../infra/tofu/README.md#알림과-화면)에 있다.
+  - `monitoring`의 `alloy`: `METRICS_URL`, `METRICS_USER`, `LOGS_URL`, `LOGS_USER`, `TRACES_URL`, `TRACES_USER`, `TOKEN`. 어디서 얻는지는 [Grafana 설정](../infra/tofu/README.md#알림과-화면)에 있다.
   - `argocd`의 `argocd-notifications-secret`: `discord-url`(Discord 웹훅 주소).
 - 여는 열쇠는 클러스터에만 있다. 자동으로 새로 만들지 않으므로([ADR-0035](../docs/adr/0035-server-details.md)) 설치한 뒤 한 번 Git 밖에 백업한다. 잃으면 비밀값을 모두 다시 만들어야 한다.
 
@@ -136,6 +136,13 @@ kubectl -n stock-insight logs postgres-0 -c restore -f
 - 서버마다 뜨는 Alloy가 모든 컨테이너의 로그와 [고른 지표](./monitoring/config.alloy)를 Grafana Cloud로 보낸다. 정한 이유는 [ADR-0038](../docs/adr/0038-observability-details.md)에 있다.
 - 알림 규칙은 [`infra/tofu/grafana/alerts.yaml`](../infra/tofu/grafana/alerts.yaml)에 있다. 새 지표를 쓰는 규칙을 더하면 `monitoring/config.alloy`에서 그 지표를 보내는지 본다.
 - 수집과 메일 알림은 서비스가 남기는 로그의 문장으로 찾는다. 그 문장을 바꾸면 규칙도 고친다.
+- 느리거나 실패한 요청은 Grafana의 Explore에서 추적으로 찾는다([ADR-0040](../docs/adr/0040-request-tracing.md)). 로그에 있는 번호(`traceId`나 `trace_id`)를 붙여 넣거나, 아래처럼 찾는다. 남기는 비율은 `overlays/prod/kustomization.yaml`의 `OTEL_TRACES_SAMPLER_ARG`에 적고, 원인을 찾는 동안만 `1`로 올린다.
+
+  ```
+  { resource.service.name = "web" && duration > 2s }
+  { resource.service.name = "analysis" && status = error }
+  ```
+
 - `deploy/monitoring-check/run.sh keep`은 Grafana를 남겨 둔다. `http://localhost:3300`(admin / local-only)에서 화면과 규칙을 볼 수 있다.
 
 ## Argo CD 설치

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/relation"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/tracing"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 )
@@ -31,7 +32,7 @@ type Client struct {
 
 // NewHTTPClient는 auth에서 받은 서비스 토큰을 붙이는 클라이언트를 만든다.
 func NewHTTPClient(ctx context.Context, tokenURL, secret string) *http.Client {
-	base := &http.Client{Timeout: 30 * time.Second}
+	base := &http.Client{Timeout: 30 * time.Second, Transport: tracing.Transport()}
 	config := clientcredentials.Config{
 		ClientID:     "insight",
 		ClientSecret: secret,

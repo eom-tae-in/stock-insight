@@ -53,7 +53,7 @@ func (a *API) startDiscovery(w http.ResponseWriter, r *http.Request) error {
 	}
 	id, created, err := a.Discoveries.Start(r.Context(), request.Base, request.Target)
 	if err != nil {
-		return upstream(err)
+		return upstream(r.Context(), err)
 	}
 	return writeJSON(w, http.StatusAccepted, map[string]any{"discovery_id": id, "created": created})
 }

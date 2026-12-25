@@ -70,6 +70,15 @@ for metric in 'up{job="integrations/unix"} == 1' 'up{job="kubelet"} == 1' 'up{jo
 done
 echo "통과 알림에 쓰는 지표가 모두 들어옴"
 
+# 한 요청이 거친 서비스가 추적 하나로 이어지는지 본다. 운영과 달리 모두 남긴다.
+kube -n stock-insight set env deployment --selector app.kubernetes.io/component=service \
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://alloy.monitoring:4318/v1/traces OTEL_TRACES_SAMPLER_ARG=1 >/dev/null
+for service in web api-gateway auth analysis market-data trend-data insight; do
+  kube -n stock-insight rollout status "deployment/$service" --timeout 300s >/dev/null
+done
+node ../../load/users.mjs 1 >/dev/null
+node traces.mjs
+
 # 상태 파일을 이 컴퓨터에 두는 것만 바꿔 운영의 알림 규칙을 넣는다.
 cp ../../infra/tofu/grafana/*.tf ../../infra/tofu/grafana/alerts.yaml ../../infra/tofu/grafana/.terraform.lock.hcl "$work"
 printf 'terraform {\n  backend "local" {}\n}\n' > "$work/backend_override.tf"

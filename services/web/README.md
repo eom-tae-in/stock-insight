@@ -18,16 +18,18 @@ cp .env.example .env.local   # 값을 채운다. 커밋하지 않는다
 npm run dev
 ```
 
-| 환경 변수                                             | 내용                                                       |
-| ----------------------------------------------------- | ---------------------------------------------------------- |
-| `WEB_ORIGIN`                                          | 브라우저가 이 서비스를 여는 주소                           |
-| `OIDC_ISSUER`                                         | 브라우저가 `auth`를 여는 주소                              |
-| `OIDC_INTERNAL_URL`                                   | 서버끼리 `auth`를 부를 주소. 없으면 `OIDC_ISSUER`로 부른다 |
-| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                | `web`과 `auth`에 정한 비밀값                               |
-| `ANALYSIS_GATEWAY_URL`                                | `api-gateway`의 주소                                       |
-| `WEB_SESSION_REDIS_URL`, `WEB_SESSION_ENCRYPTION_KEY` | 세션을 둘 Redis와 세션을 잠그는 열쇠(16진수 64자리)        |
-| `WEB_CONTACT_EMAIL`                                   | 약관에 보일 문의 주소. 없으면 정하지 않았다고 보여 준다    |
-| `OIDC_ALLOW_LOCAL_HTTP`                               | `true`면 localhost에서 http를 허용한다                     |
+| 환경 변수                                             | 내용                                                                                            |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `WEB_ORIGIN`                                          | 브라우저가 이 서비스를 여는 주소                                                                |
+| `OIDC_ISSUER`                                         | 브라우저가 `auth`를 여는 주소                                                                   |
+| `OIDC_INTERNAL_URL`                                   | 서버끼리 `auth`를 부를 주소. 없으면 `OIDC_ISSUER`로 부른다                                      |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                | `web`과 `auth`에 정한 비밀값                                                                    |
+| `ANALYSIS_GATEWAY_URL`                                | `api-gateway`의 주소                                                                            |
+| `WEB_SESSION_REDIS_URL`, `WEB_SESSION_ENCRYPTION_KEY` | 세션을 둘 Redis와 세션을 잠그는 열쇠(16진수 64자리)                                             |
+| `WEB_CONTACT_EMAIL`                                   | 약관에 보일 문의 주소. 없으면 정하지 않았다고 보여 준다                                         |
+| `OIDC_ALLOW_LOCAL_HTTP`                               | `true`면 localhost에서 http를 허용한다                                                          |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`                  | 요청 추적을 보낼 주소. 없으면 보내지 않는다([ADR-0040](../../docs/adr/0040-request-tracing.md)) |
+| `OTEL_TRACES_SAMPLER_ARG`                             | `/api/` 요청 가운데 추적을 남길 비율. 기본은 `0`                                                |
 
 빌드할 때는 환경 변수가 필요 없다.
 

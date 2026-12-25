@@ -45,6 +45,8 @@ abstract class ServiceTest {
     static final String GOOGLE = "google|nvidia|geo=US|type=web";
     static final String NVDA = "US|NVDA";
     static final String SAMSUNG = "KR|005930";
+    /** 모든 요청에 붙이는 추적 번호 */
+    static final String TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
     static final FakeServices SERVICES = new FakeServices();
 
     /** 받은 메일을 보여 주는 가짜 메일 서버. chaos로 거절하게 할 수 있다. */
@@ -178,7 +180,8 @@ abstract class ServiceTest {
 
     HttpResponse<String> exchange(String token, String method, String path, Object body) {
         HttpRequest.Builder request = HttpRequest.newBuilder(
-                URI.create("http://localhost:" + port + path.replace("|", "%7C")));
+                URI.create("http://localhost:" + port + path.replace("|", "%7C")))
+                .header("traceparent", "00-" + TRACE_ID + "-b7ad6b7169203331-01");
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }

@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -58,11 +59,11 @@ func invalid(detail string) error {
 }
 
 // upstream은 다른 서비스에서 받지 못한 까닭을 약속서의 오류로 바꾼다.
-func upstream(err error) error {
+func upstream(ctx context.Context, err error) error {
 	if errors.Is(err, source.ErrNotFound) {
 		return &problem{status: http.StatusNotFound, code: "SERIES_NOT_FOUND", detail: "시계열을 찾지 못했다"}
 	}
-	slog.Error("upstream failed", "error", err)
+	slog.ErrorContext(ctx, "upstream failed", "error", err)
 	return &problem{status: http.StatusServiceUnavailable, code: "UPSTREAM_UNAVAILABLE", retryAfter: 5 * time.Second}
 }
 
@@ -72,7 +73,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var p *problem
 	if !errors.As(err, &p) {
 		if r.Context().Err() == nil {
-			slog.Error("request failed", "path", r.URL.Path, "error", err)
+			slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "error", err)
 		}
 		p = &problem{status: http.StatusInternalServerError, code: "INTERNAL_ERROR"}
 	}

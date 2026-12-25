@@ -21,11 +21,11 @@ import (
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/messaging"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/source"
 	"github.com/eom-tae-in/stock-insight/services/insight/internal/store"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/eom-tae-in/stock-insight/services/insight/internal/tracing"
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "insight"))
+	slog.SetDefault(slog.New(tracing.LogHandler{Handler: slog.NewJSONHandler(os.Stdout, nil)}).With("service", "insight"))
 	if err := run(); err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
@@ -45,7 +45,12 @@ func run() error {
 			return errors.New(name + " is required")
 		}
 	}
-	db, err := pgxpool.New(ctx, settings["DATABASE_URL"])
+	stopTracing, err := tracing.Start(ctx, "insight")
+	if err != nil {
+		return err
+	}
+	defer stopTracing()
+	db, err := tracing.NewPool(ctx, settings["DATABASE_URL"])
 	if err != nil {
 		return err
 	}
@@ -90,7 +95,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           mux,
+		Handler:           tracing.Handler(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	failed := make(chan error, 1)

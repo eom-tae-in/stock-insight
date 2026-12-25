@@ -176,3 +176,61 @@ prometheus.remote_write "cloud" {
 		}
 	}
 }
+
+// ---- 추적 ----
+otelcol.receiver.otlp "services" {
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		traces = [otelcol.processor.transform.clean.input]
+	}
+}
+
+// 적어 둔 것만 보낸다. 주소의 검색어, 사용자 번호, 오류의 글에는 개인정보나 토큰이 들어 있을 수 있다.
+otelcol.processor.transform "clean" {
+	error_mode = "propagate"
+
+	trace_statements {
+		context    = "resource"
+		statements = [`keep_keys(attributes, ["service.name"])`]
+	}
+
+	trace_statements {
+		context    = "span"
+		statements = [
+			`replace_pattern(name, "\\?.*", "")`,
+			`replace_pattern(name, "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "{id}")`,
+			`set(status.message, "")`,
+			`keep_keys(attributes, ["http.request.method", "http.response.status_code", "http.route", "http.method", "http.status_code", "method", "status", "uri", "outcome", "exception", "error.type", "db.system.name", "db.query.text", "db.response.status_code", "pgx.sql_state", "jdbc.query[0]", "next.span_type"])`,
+		]
+	}
+
+	trace_statements {
+		context    = "spanevent"
+		statements = [`keep_keys(attributes, ["exception.type"])`]
+	}
+
+	output {
+		traces = [otelcol.processor.batch.traces.input]
+	}
+}
+
+otelcol.processor.batch "traces" {
+	output {
+		traces = [otelcol.exporter.otlphttp.cloud.input]
+	}
+}
+
+otelcol.auth.basic "traces" {
+	username = sys.env("TRACES_USER")
+	password = sys.env("TOKEN")
+}
+
+otelcol.exporter.otlphttp "cloud" {
+	client {
+		endpoint = sys.env("TRACES_URL")
+		auth     = otelcol.auth.basic.traces.handler
+	}
+}

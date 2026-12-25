@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 import { readBody } from './body'
 import { OidcError, oidcConfig } from './oidc/config'
 import { checkCsrf, deleteUserSessions, type WebSession } from './oidc/session'
+import { tracedFetch } from './tracing'
 
 const TIMEOUT_MS = 15_000
 const PASSED_HEADERS = ['content-type', 'retry-after', 'location'] as const
@@ -63,7 +64,7 @@ export async function forwardToGateway(
 
   const body = hasBody ? await readBody(request) : undefined
 
-  const response = await fetch(target, {
+  const response = await tracedFetch(target, {
     method: request.method,
     headers,
     body: body?.byteLength ? body : undefined,

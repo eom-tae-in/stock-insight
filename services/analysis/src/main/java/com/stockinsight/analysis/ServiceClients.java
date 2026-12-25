@@ -1,5 +1,6 @@
 package com.stockinsight.analysis;
 
+import io.micrometer.observation.ObservationRegistry;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.List;
@@ -38,11 +39,13 @@ class ServiceClients {
     OAuth2ClientHttpRequestInterceptor serviceToken(
             ClientRegistrationRepository registrations,
             OAuth2AuthorizedClientService tokens,
-            AnalysisProperties properties) {
+            AnalysisProperties properties,
+            ObservationRegistry observations) {
         RestClientClientCredentialsTokenResponseClient tokenClient =
                 new RestClientClientCredentialsTokenResponseClient();
         tokenClient.setRestClient(RestClient.builder()
                 .requestFactory(requestFactory(properties.services()))
+                .observationRegistry(observations)
                 .configureMessageConverters(converters -> converters
                         .addCustomConverter(new FormHttpMessageConverter())
                         .addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter()))
