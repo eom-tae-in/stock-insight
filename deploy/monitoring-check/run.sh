@@ -5,6 +5,7 @@
 #   deploy/monitoring-check/run.sh keep   Grafana를 남겨 둔다. http://localhost:3300 (admin / local-only)
 set -eu
 cd "$(dirname "$0")"
+export COMPOSE_FILE=compose.yaml # 밖에서 다른 파일을 정해 두었어도 이것을 쓴다
 
 kube() { kubectl --context k3d-stock-insight "$@"; }
 work=$(mktemp -d)
