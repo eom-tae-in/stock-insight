@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api/client'
 import {
   recordViews,
+  useAttachCounterpart,
   useCards,
   useCreateCard,
   useDeleteCard,
@@ -247,15 +248,55 @@ function SaveToggle({
   }
   const cards = useCards(collection)
   const create = useCreateCard()
+  const attach = useAttachCounterpart()
   const remove = useDeleteCard()
   const card = cards.data?.find(
     ({ keyword, stock }) =>
       keyword?.series_key === pair.interest_series_key &&
       stock?.series_key === pair.stock_series_key
   )
-  const full =
-    create.error instanceof ApiError &&
-    create.error.code === 'SAVE_LIMIT_EXCEEDED'
+  // 상대 없이 저장해 둔 카드가 있으면 거기에 붙인다. 새로 저장하면 빈 카드가 따로 남는다.
+  const single = cards.data?.find(({ keyword, stock }) =>
+    fromStock
+      ? stock?.series_key === base && !keyword
+      : keyword?.series_key === base && !stock
+  )
+  const [attached, setAttached] = useState<string>()
+  const label = fromStock ? item.name : baseName
+  const save = async () => {
+    if (single)
+      try {
+        const saved = await attach.mutateAsync({
+          cardId: single.card_id,
+          counterpart_series_key: item.series_key,
+          ...(fromStock && { keyword_label: label }),
+        })
+        setAttached(saved.card_id)
+        return
+      } catch (error: unknown) {
+        // 그사이 다른 상대가 붙었거나 지워졌으면 새 카드로 저장한다.
+        if (
+          !(error instanceof ApiError) ||
+          !['COUNTERPART_ALREADY_SET', 'CARD_NOT_FOUND'].includes(error.code)
+        )
+          throw error
+      }
+    await create.mutateAsync({ collection, ...pair, keyword_label: label })
+  }
+  const undo = async (cardId: string) => {
+    await remove.mutateAsync(cardId)
+    if (cardId !== attached) return
+    // 붙이기 전의 카드로 되돌린다.
+    setAttached(undefined)
+    await create.mutateAsync(
+      fromStock
+        ? { collection, stock_series_key: base }
+        : { collection, interest_series_key: base, keyword_label: label }
+    )
+  }
+  const full = [create.error, attach.error].some(
+    error => error instanceof ApiError && error.code === 'SAVE_LIMIT_EXCEEDED'
+  )
   return (
     <>
       <Button
@@ -263,32 +304,29 @@ function SaveToggle({
         size="icon"
         aria-pressed={card !== undefined}
         aria-label={`${item.name} ${place}에 저장`}
-        disabled={!cards.data || create.isPending || remove.isPending}
+        disabled={
+          !cards.data ||
+          create.isPending ||
+          attach.isPending ||
+          remove.isPending
+        }
         className="relative max-md:size-11"
         onClick={() =>
-          card
-            ? remove.mutate(card.card_id, {
-                onSuccess: () => toast(`${place}에서 뺐어요`),
-                onError: () =>
-                  toast.error('빼지 못했어요. 다시 시도해 주세요.'),
-              })
-            : create.mutate(
-                {
-                  collection,
-                  ...pair,
-                  keyword_label: fromStock ? item.name : baseName,
-                },
-                {
-                  onSuccess: () => toast.success(`${place}에 저장했어요`),
-                  onError: error => {
-                    if (
-                      !(error instanceof ApiError) ||
-                      error.code !== 'SAVE_LIMIT_EXCEEDED'
-                    )
-                      toast.error('저장하지 못했어요. 다시 시도해 주세요.')
-                  },
-                }
+          void (card
+            ? undo(card.card_id).then(
+                () => toast(`${place}에서 뺐어요`),
+                () => toast.error('빼지 못했어요. 다시 시도해 주세요.')
               )
+            : save().then(
+                () => toast.success(`${place}에 저장했어요`),
+                (error: unknown) => {
+                  if (
+                    !(error instanceof ApiError) ||
+                    error.code !== 'SAVE_LIMIT_EXCEEDED'
+                  )
+                    toast.error('저장하지 못했어요. 다시 시도해 주세요.')
+                }
+              ))
         }
       >
         {card ? <Check /> : <Plus />}
@@ -296,7 +334,10 @@ function SaveToggle({
       {full && (
         <SaveLimitDialog
           keys={[pair.stock_series_key, pair.interest_series_key]}
-          onClose={create.reset}
+          onClose={() => {
+            create.reset()
+            attach.reset()
+          }}
         />
       )}
     </>

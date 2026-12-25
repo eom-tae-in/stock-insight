@@ -28,7 +28,7 @@ import {
   usePriceSeries,
 } from '@/lib/api/queries'
 import { cardHref } from '@/lib/detail-view'
-import { cardNames, shortDate } from '@/lib/format'
+import { cardNames, chosenConditions, shortDate } from '@/lib/format'
 import type { Card, Relation } from '@/lib/types'
 import { useChartMode, type ChartMode } from '@/lib/use-chart-mode'
 import { useInView } from '@/lib/use-in-view'
@@ -74,6 +74,7 @@ export function PairCard({
       ['DELAYED', 'FAILED', 'WAITING_QUOTA'].includes(part.data.state)
   )
   const until = [
+    chosenConditions(interest.data?.conditions),
     price.data?.range.end && `주가 ${shortDate(price.data.range.end)}까지`,
     interest.data?.range.end &&
       `관심도 ${shortDate(interest.data.range.end)}까지`,
@@ -151,7 +152,9 @@ export function PairCard({
         <RelationSentence relation={relation} />
       ) : (
         <p className="text-text-secondary flex min-h-[30px] items-center text-[13px] font-medium">
-          다 모으면 관계를 알려 드려요
+          {loading || empty || failed
+            ? '다 모으면 관계를 알려 드려요'
+            : '관계를 계산하고 있어요'}
         </p>
       )}
 
@@ -205,7 +208,10 @@ export function PairCard({
             갱신 지연
           </span>
         )}
-        <span className="text-text-tertiary min-w-0 flex-1 truncate text-xs">
+        <span
+          title={until.join(' · ')}
+          className="text-text-tertiary min-w-0 flex-1 truncate text-xs"
+        >
           {empty && collecting ? '방금 저장했어요' : until.join(' · ')}
         </span>
         {counterpart && !empty && !failed && (

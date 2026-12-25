@@ -61,6 +61,9 @@ test('기간을 직접 입력하고, 일 보기와 근거의 기간을 바꾼다
     const from = daysAgo(300)
     const to = daysAgo(100)
     await start.fill(from)
+    // 다 치고 Tab을 누르면 달력 단추를 건너 종료일로 간다
+    await start.press('Tab')
+    await expect(end).toBeFocused()
     await expect(start).toHaveValue(
       `${from.slice(0, 4)}.${from.slice(4, 6)}.${from.slice(6)}`
     )

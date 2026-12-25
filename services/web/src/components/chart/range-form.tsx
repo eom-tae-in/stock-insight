@@ -1,5 +1,5 @@
 'use client'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { longDate } from '@/lib/format'
@@ -40,6 +40,8 @@ export function RangeForm({
   const from = parseDate(text.from)
   const to = parseDate(text.to)
   const bounds = { from: monthsBefore(today(), 60), to: today() }
+
+  const end = useRef<HTMLInputElement>(null)
 
   const change = (side: Side, value: string) => {
     setText({ ...text, [side]: maskDate(value) })
@@ -85,6 +87,7 @@ export function RangeForm({
           >
             <input
               id={`${id}-${side}`}
+              ref={side === 'to' ? end : undefined}
               inputMode="numeric"
               autoComplete="off"
               placeholder="20250301"
@@ -94,6 +97,15 @@ export function RangeForm({
                 errors[side] ? `${id}-${side}-error` : undefined
               }
               onChange={event => change(side, event.target.value)}
+              onKeyDown={event => {
+                // 시작일을 다 치고 Tab을 누르면 달력 단추를 건너 종료일로 간다.
+                if (side === 'to' || event.key !== 'Tab' || event.shiftKey)
+                  return
+                if (dateError(text.from)) return
+                event.preventDefault()
+                end.current?.focus()
+                end.current?.select()
+              }}
               onBlur={event => {
                 // 취소나 달력을 누르는 것은 입력을 마친 것이 아니다.
                 if (!event.relatedTarget?.closest('[data-skip-check]'))

@@ -41,6 +41,7 @@ func (s *Store) listings(ctx context.Context, sql string, args ...any) ([]Listin
 }
 
 // Search는 상장된 종목을 코드와 이름으로 찾는다. 코드가 같은 것, 코드나 이름이 그 말로 시작하는 것, 이름에 든 것 순서다.
+// 이름이 둘인 종목은 search_name에 |로 이어져 있다.
 func (s *Store) Search(ctx context.Context, query string, limit int) ([]Listing, error) {
 	name := market.SearchName(query)
 	if name == "" {
@@ -50,8 +51,8 @@ func (s *Store) Search(ctx context.Context, query string, limit int) ([]Listing,
 	return s.listings(ctx, `
 		SELECT `+listingColumns+` FROM instruments i
 		WHERE i.listed AND i.kind <> 'INDEX' AND (lower(i.ticker) LIKE $2 || '%' OR i.search_name LIKE '%' || $2 || '%')
-		ORDER BY lower(i.ticker) = $1 DESC, i.search_name = $1 DESC,
-		         (lower(i.ticker) LIKE $2 || '%' OR i.search_name LIKE $2 || '%') DESC,
+		ORDER BY lower(i.ticker) = $1 DESC, '|' || i.search_name || '|' LIKE '%|' || $2 || '|%' DESC,
+		         (lower(i.ticker) LIKE $2 || '%' OR '|' || i.search_name LIKE '%|' || $2 || '%') DESC,
 		         i.kind <> 'STOCK', i.market_cap DESC NULLS LAST, length(i.name), i.ticker
 		LIMIT $3`, name, pattern, limit)
 }

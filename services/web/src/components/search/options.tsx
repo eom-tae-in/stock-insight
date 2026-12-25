@@ -23,6 +23,10 @@ export type Option =
       readonly seriesKey?: string
     }
 
+/** 널리 알려진 미국 종목만 한글 이름이 있다. */
+export const NO_STOCK =
+  '이름이 같은 종목은 없어요. 미국 종목은 영문 이름이나 종목 코드로도 찾아 보세요.'
+
 export const stockOption = (stock: Stock): Option => ({
   type: 'stock',
   id: stock.series_key,

@@ -68,6 +68,7 @@ import {
 import { discoverHref, MAX_ADDED } from '@/lib/detail-view'
 import {
   describeConditions,
+  interestName,
   marketName,
   providerName,
   shortDate,
@@ -190,7 +191,16 @@ function Detail({
   const [dialog, setDialog] = useState<'delete' | 'pick' | null>(null)
   const [conditionsOpen, setConditionsOpen] = useState(false)
   const looks = useMemo(() => looksOf(keys), [keys])
-  const names = keys.map(key => nameOf(key) ?? '').join('\n')
+  const chartNames = keys.map((key, index) => {
+    const own = nameOf(key)
+    const series = chart.data[index]
+    if (own === undefined || !series || !('provider' in series)) return own
+    const twice = keys.some(
+      other => other !== key && isInterestKey(other) && nameOf(other) === own
+    )
+    return interestName(own, series.provider, series.conditions, twice)
+  })
+  const names = chartNames.map(text => text ?? '').join('\n')
   const lines = useMemo(() => {
     const list = names.split('\n')
     return chart.data.flatMap((series, index): ChartLine[] =>
@@ -206,7 +216,7 @@ function Detail({
 
   const pills: Pill[] = keys.map((key, index) => ({
     key,
-    name: nameOf(key) ?? '불러오는 중',
+    name: chartNames[index] ?? '불러오는 중',
     look: looks[index],
     loading: !chart.data[index] || isCollecting(chart.data[index].state),
   }))
@@ -330,7 +340,13 @@ function Detail({
       ) : relation && relationPair ? (
         <RelationPanel pair={relationPair} relation={relation} />
       ) : (
-        <Bar text="다 모으면 관계를 알려 드려요" />
+        <Bar
+          text={
+            weekly.data.every(series => series?.points.length)
+              ? '관계를 계산하고 있어요'
+              : '다 모으면 관계를 알려 드려요'
+          }
+        />
       )}
 
       {baseWeek && baseWeek.points.length > 0 && (

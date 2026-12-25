@@ -30,7 +30,13 @@ export default async function RootLayout({
         <AppShortcut />
         <ThemeProvider nonce={nonce}>
           {children}
-          <Toaster position="bottom-center" />
+          <Toaster
+            position="bottom-center"
+            // 휴대폰에서는 아래쪽 메뉴와 저장 단추를 가리지 않게 올린다.
+            mobileOffset={{
+              bottom: 'calc(140px + env(safe-area-inset-bottom))',
+            }}
+          />
         </ThemeProvider>
       </body>
     </html>

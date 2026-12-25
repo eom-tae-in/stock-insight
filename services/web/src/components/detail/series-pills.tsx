@@ -67,7 +67,9 @@ export function SeriesPills({
             'animate-pulse': loading,
           })}
         />
-        <span className="max-w-40 truncate">{name}</span>
+        <span title={name} className="max-w-40 truncate md:max-w-72">
+          {name}
+        </span>
       </button>
       {index > 0 && (
         <button

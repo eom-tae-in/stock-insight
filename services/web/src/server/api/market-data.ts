@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * 종목 검색
-         * @description 이름과 종목 코드로 찾는다. 코스피·코스닥 주식과 ETF·ETN, 미국 주식과 ETF·ETN이 나온다. ELW는 없다.
+         * @description 이름과 종목 코드로 찾는다. 코스피·코스닥 주식과 ETF·ETN, 미국 주식과 ETF·ETN이 나온다. ELW는 없다. 널리 알려진 미국 종목의 이름은 한글이고 영문 이름으로도 찾는다.
          */
         get: operations["searchStocks"];
         put?: never;
