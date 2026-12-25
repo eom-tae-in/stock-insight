@@ -51,6 +51,7 @@ Java 21이 필요하다.
 | `MAIL_FROM`, `WEB_URL`                                                                                                               | 보내는 주소, 메일의 링크가 여는 `web`의 주소                                           |
 | `MAIL_DAILY_LIMIT`                                                                                                                   | 메일 업체가 하루에 받아 주는 통 수. 기본은 300                                         |
 | `MAIL_DAILY_CONFIRMATIONS`                                                                                                           | 그중 확인 메일에 쓸 수 있는 통 수. 기본은 100                                          |
+| `POPULAR_KEEP`                                                                                                                       | "요즘 많이 보는 것"을 다시 세는 간격. 기본은 `5m`                                      |
 | `WEEKLY_MAIL_SCHEDULE`                                                                                                               | 보낼 사람을 찾는 때. 기본은 월, 화요일 18~21시에 5분마다                               |
 
 - 상태 확인: `/actuator/health/liveness`(살아 있음), `/actuator/health/readiness`(DB까지 준비됨)

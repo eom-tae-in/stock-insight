@@ -181,6 +181,7 @@ function Row({
     <li>
       <Link
         href={href}
+        prefetch={false}
         className="hover:bg-surface-raised focus-visible:ring-ring flex min-h-[58px] items-center gap-3 rounded-md px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         {icon}

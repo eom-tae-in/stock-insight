@@ -169,6 +169,8 @@ services:
       WEB_URL: http://localhost:3000
       # 요일과 상관없이 5초마다 보낼 것을 찾는다. 한 사람에게 한 주에 한 번 가는 것은 같다.
       WEEKLY_MAIL_SCHEDULE: '*/5 * * * * *'
+      # 저장한 것이 "요즘 많이 보는 것"에 바로 나오게 한다.
+      POPULAR_KEEP: 0s
     depends_on:
       postgres:
         condition: service_healthy

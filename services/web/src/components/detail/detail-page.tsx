@@ -245,7 +245,7 @@ function Detail({
         />
       )}
       <Button asChild className="max-md:h-11 max-md:flex-1">
-        <Link href={discoverHref(collection, base)}>
+        <Link href={discoverHref(collection, base)} prefetch={false}>
           <Search aria-hidden />
           관계 높은 {home.other} 찾기
         </Link>

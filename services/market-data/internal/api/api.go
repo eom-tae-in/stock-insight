@@ -259,12 +259,13 @@ func (a *API) startCollection(w http.ResponseWriter, r *http.Request) error {
 		State     string `json:"state"`
 		Created   bool   `json:"created"`
 	}
+	calendars := a.calendars(now)
 	items := []item{}
 	woke := false
 	for _, listing := range listings {
 		// 국내 종목과 지수는 늘 받고 있다.
 		if listing.Calendar == market.KR || listing.Kind == market.Index {
-			series, err := a.series(r, listing, "day", now)
+			series, err := a.series(r, listing, calendars, "day", now)
 			if err != nil {
 				return err
 			}

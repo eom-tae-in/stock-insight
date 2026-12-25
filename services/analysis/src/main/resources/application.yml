@@ -75,6 +75,8 @@ analysis:
     kr-stock-discoveries: ${DAILY_KR_STOCK_DISCOVERIES_LIMIT:10}
     us-stock-discoveries: ${DAILY_US_STOCK_DISCOVERIES_LIMIT:1}
     confirmation-mails: 5
+  # "요즘 많이 보는 것"을 다시 세는 간격. 모두에게 같은 목록이다(ADR-0039)
+  popular-keep: ${POPULAR_KEEP:5m}
   mail:
     from: ${MAIL_FROM}
     web-url: ${WEB_URL}

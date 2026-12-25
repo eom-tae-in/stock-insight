@@ -24,15 +24,22 @@ class PopularController {
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    /** 카드 전체를 읽는다. 홈을 열 때마다 하면 DB가 가장 먼저 막힌다(ADR-0039). */
+    private final Cached<Popular> popular;
 
-    PopularController(JdbcTemplate jdbc, Clock clock) {
+    PopularController(JdbcTemplate jdbc, Clock clock, AnalysisProperties properties) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.popular = new Cached<>(properties.popularKeep(), clock, this::count);
+    }
+
+    @GetMapping
+    Popular popular() {
+        return popular.get();
     }
 
     /** 사용자가 적은 표기(keyword_label)는 남에게 보여 주지 않으므로 읽지 않는다. */
-    @GetMapping
-    Popular popular() {
+    private Popular count() {
         List<Item> recent = jdbc.query("""
                 select series_key, max(name) as name, max(ticker) as ticker, max(market) as market
                 from (
