@@ -10,6 +10,7 @@ import {
 import { authStore, seal } from '@/server/oidc/store'
 import { authorizationUrl } from '@/server/oidc/provider'
 import { randomSecret } from '@/server/oidc/session'
+import { logError } from '@/server/tracing'
 
 export async function GET(request: NextRequest) {
   const provider = socialProviderSchema.safeParse(
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
     response.headers.set('Cache-Control', 'no-store')
     return response
   } catch (error: unknown) {
-    console.error('로그인을 시작하지 못했다', error)
+    logError('로그인을 시작하지 못했다', error)
     const response = NextResponse.redirect(
       new URL('/login?error=auth_error', oidcConfig().origin)
     )

@@ -3,6 +3,8 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: web
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: stock-insight-outside@kubernetescrd
 spec:
   rules:
     - host: example.com
@@ -17,6 +19,8 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: auth
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: stock-insight-outside@kubernetescrd
 spec:
   rules:
     - host: auth.example.com
@@ -35,7 +39,7 @@ kind: Ingress
 metadata:
   name: login
   annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: stock-insight-login-limit@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: stock-insight-outside@kubernetescrd,stock-insight-login-limit@kubernetescrd
 spec:
   rules:
     - host: auth.example.com
@@ -50,6 +54,18 @@ spec:
           - path: /api/auth/oidc/login
             pathType: Exact
             backend: { service: { name: web, port: { number: 3000 } } }
+---
+# 밖에서 추적 번호를 적어 보내면 지운다. 남길지 말지를 남이 정하지 못하게 한다(ADR-0040).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: outside
+spec:
+  headers:
+    customRequestHeaders:
+      traceparent: ''
+      tracestate: ''
+      baggage: ''
 ---
 # 통신사는 여러 사람이 주소 하나를 같이 쓰므로 넉넉하게 둔다.
 apiVersion: traefik.io/v1alpha1

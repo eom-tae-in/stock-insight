@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { contentSecurityPolicy } from '@/server/csp'
 import { authCookieName, oidcConfig, safeOidcNext } from '@/server/oidc/config'
 import { readSession } from '@/server/oidc/session'
+import { injectTrace, logError } from '@/server/tracing'
 
 const PUBLIC_API_PATHS: ReadonlySet<string> = new Set([
   '/api/auth/oidc/login',
@@ -27,6 +28,8 @@ export async function middleware(request: NextRequest) {
   const headers = new Headers(request.headers)
   headers.set('content-security-policy', policy)
   headers.set('x-nonce', nonce)
+  // 여기서 만든 추적 번호를 넘겨야 뒤에서 처리하는 일이 같은 추적으로 이어진다.
+  injectTrace(headers)
   const response = await route(request, { request: { headers } })
   response.headers.set('content-security-policy', policy)
   return response
@@ -51,7 +54,7 @@ async function route(
     signedIn = session !== null
   } catch (error: unknown) {
     if (isLogin) return NextResponse.next(pass)
-    console.error('세션을 읽지 못했다', error)
+    logError('세션을 읽지 못했다', error)
     return isApi
       ? NextResponse.json({ error: 'AUTH_UNAVAILABLE' }, { status: 503 })
       : new NextResponse(null, { status: 503 })

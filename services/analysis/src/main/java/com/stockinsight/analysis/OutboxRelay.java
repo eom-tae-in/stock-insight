@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageBuilderSupport;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -88,13 +89,16 @@ class OutboxRelay {
 
     private Message message(Outbox.Event event) {
         Envelope envelope = new Envelope(event.eventId(), event.type(), 1, event.occurredAt(), event.data());
-        return MessageBuilder.withBody(json.writeValueAsBytes(envelope))
+        MessageBuilderSupport<Message> message = MessageBuilder.withBody(json.writeValueAsBytes(envelope))
                 .setContentType(MediaType.APPLICATION_JSON_VALUE)
                 .setContentEncoding(StandardCharsets.UTF_8.name())
                 .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
                 .setMessageId(event.eventId().toString())
                 .setType(event.type())
-                .setTimestamp(Date.from(event.occurredAt()))
-                .build();
+                .setTimestamp(Date.from(event.occurredAt()));
+        if (event.traceparent() != null) {
+            message.setHeader("traceparent", event.traceparent());
+        }
+        return message.build();
     }
 }

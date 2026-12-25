@@ -17,6 +17,17 @@ configMapGenerator:
       - MAIL_FROM=no-reply@example.com
       - BACKUP_S3_ENDPOINT=example.r2.cloudflarestorage.com # 앞부분은 Cloudflare 계정 ID
 patches:
+  # 요청 추적을 같은 서버의 Alloy로 보낸다(ADR-0040). 얼마나 남길지는 web만 정하고 나머지는 따른다.
+  - target: { labelSelector: app.kubernetes.io/component=service }
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, value: 'http://alloy.monitoring:4318/v1/traces' }
+  - target: { kind: Deployment, name: web }
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: OTEL_TRACES_SAMPLER_ARG, value: '0.1' }
   - target: { kind: Deployment, name: market-data }
     patch: |
       - op: add

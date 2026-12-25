@@ -119,7 +119,7 @@ func (a *API) getRelationEvidence(w http.ResponseWriter, r *http.Request) error 
 	}
 	evidence, err := calculate.Explain(r.Context(), a.Source, pair, period, basis == "EXCESS", a.Now())
 	if err != nil {
-		return upstream(err)
+		return upstream(r.Context(), err)
 	}
 
 	type lag struct {

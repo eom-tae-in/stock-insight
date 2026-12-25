@@ -67,7 +67,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var p *problem
 	if !errors.As(err, &p) {
 		if r.Context().Err() == nil {
-			slog.Error("request failed", "path", r.URL.Path, "error", err)
+			slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "error", err)
 		}
 		p = &problem{status: http.StatusInternalServerError, code: "INTERNAL_ERROR"}
 	}

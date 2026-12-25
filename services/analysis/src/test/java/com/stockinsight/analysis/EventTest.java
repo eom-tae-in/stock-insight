@@ -79,6 +79,15 @@ class EventTest extends ServiceTest {
     }
 
     @Test
+    void eventsCarryTheTraceOfTheRequest() {
+        saved("KEYWORDS", CHIPS, null);
+        awaitSent();
+        Message message = rabbit.receive(queue, 5000);
+        assertThat(message.getMessageProperties().<String>getHeader("traceparent"))
+                .matches("00-" + TRACE_ID + "-[0-9a-f]{16}-01");
+    }
+
+    @Test
     void rejectedCardsAreNotAnnounced() {
         saved("KEYWORDS", CHIPS, null);
         save("KEYWORDS", CHIPS, null);

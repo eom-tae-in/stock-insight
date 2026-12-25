@@ -1,5 +1,6 @@
 import * as oidc from 'openid-client'
 import { z } from 'zod'
+import { tracedFetch } from '../tracing'
 import { oidcConfig, OidcError, type SocialProvider } from './config'
 
 export const flowSchema = z
@@ -32,7 +33,7 @@ const fetchFromAuth: oidc.CustomFetch = (url, options) => {
     target.protocol = internal.protocol
     target.host = internal.host
   }
-  return fetch(target, options as RequestInit)
+  return tracedFetch(target, options as RequestInit)
 }
 
 let discovery: Promise<oidc.Configuration> | undefined

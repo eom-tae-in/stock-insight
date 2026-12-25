@@ -1,11 +1,16 @@
 package com.stockinsight.analysis;
 
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -36,34 +41,49 @@ class Outbox {
         }
     }
 
-    record Event(long seq, UUID eventId, String type, Instant occurredAt, JsonNode data) {}
+    record Event(long seq, UUID eventId, String type, Instant occurredAt, JsonNode data, String traceparent) {}
 
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final Clock clock;
+    private final Tracer tracer;
+    private final Propagator propagator;
 
-    Outbox(JdbcTemplate jdbc, JsonMapper json, Clock clock) {
+    Outbox(JdbcTemplate jdbc, JsonMapper json, Clock clock, Tracer tracer, Propagator propagator) {
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;
+        this.tracer = tracer;
+        this.propagator = propagator;
     }
 
     void add(Data data) {
-        jdbc.update("insert into outbox (type, data, occurred_at) values (?, ?::jsonb, ?)",
-                data.type(), json.writeValueAsString(data), Timestamp.from(clock.instant()));
+        jdbc.update("insert into outbox (type, data, occurred_at, traceparent) values (?, ?::jsonb, ?, ?)",
+                data.type(), json.writeValueAsString(data), Timestamp.from(clock.instant()), traceparent());
+    }
+
+    /** 이벤트는 나중에 따로 보내므로 지금 요청의 추적 번호를 함께 적어 둔다. */
+    private String traceparent() {
+        Map<String, String> headers = new HashMap<>();
+        TraceContext context = tracer.currentTraceContext().context();
+        if (context != null) {
+            propagator.inject(context, headers, Map::put);
+        }
+        return headers.get("traceparent");
     }
 
     /** 아직 보내지 않은 것을 잠근다. 여러 대가 불러도 같은 것을 함께 집지 않는다. */
     List<Event> takeWaiting(int limit) {
         return jdbc.query("""
-                select seq, event_id, type, occurred_at, data from outbox
+                select seq, event_id, type, occurred_at, data, traceparent from outbox
                 where published_at is null order by seq limit ? for update skip locked
                 """, (row, number) -> new Event(
                         row.getLong("seq"),
                         row.getObject("event_id", UUID.class),
                         row.getString("type"),
                         row.getTimestamp("occurred_at").toInstant(),
-                        json.readTree(row.getString("data"))), limit);
+                        json.readTree(row.getString("data")),
+                        row.getString("traceparent")), limit);
     }
 
     void markSent(List<Event> events) {

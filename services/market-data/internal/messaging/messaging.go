@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/eom-tae-in/stock-insight/services/market-data/internal/store"
+	"github.com/eom-tae-in/stock-insight/services/market-data/internal/tracing"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"go.opentelemetry.io/otel/codes"
 )
 
 const (
@@ -211,6 +213,8 @@ var errInvalid = errors.New("약속서와 다른 이벤트")
 // process는 처리한 뒤 ack한다. 모양이 틀리면 바로, 계속 실패하면 다섯 번 만에 DLQ로 보낸다.
 // DB가 멈춘 동안은 메시지 탓이 아니므로 횟수를 세지 않고 기다린다.
 func (m *Messenger) process(ctx context.Context, delivery amqp.Delivery) error {
+	ctx, span := tracing.Receive(ctx, delivery)
+	defer span.End()
 	for attempt := 1; ; {
 		err := m.handle(ctx, delivery.Body)
 		switch {
@@ -219,10 +223,11 @@ func (m *Messenger) process(ctx context.Context, delivery amqp.Delivery) error {
 		case ctx.Err() != nil:
 			return nil // ack하지 않은 것은 다시 온다
 		case errors.Is(err, errInvalid) || attempt >= maxAttempts:
-			slog.Error("event goes to dead queue", "event", delivery.MessageId, "type", delivery.RoutingKey, "error", err)
+			span.SetStatus(codes.Error, "")
+			slog.ErrorContext(ctx, "event goes to dead queue", "event", delivery.MessageId, "type", delivery.RoutingKey, "error", err)
 			return delivery.Reject(false)
 		}
-		slog.Warn("event failed", "event", delivery.MessageId, "type", delivery.RoutingKey, "attempt", attempt, "error", err)
+		slog.WarnContext(ctx, "event failed", "event", delivery.MessageId, "type", delivery.RoutingKey, "attempt", attempt, "error", err)
 		if m.Store.DB.Ping(ctx) == nil {
 			attempt++
 		}

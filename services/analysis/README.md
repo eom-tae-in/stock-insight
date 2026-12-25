@@ -36,23 +36,24 @@ Java 21이 필요하다.
 ./gradlew --no-daemon integrationTest   # PostgreSQL과 RabbitMQ를 띄우고 확인. Docker 필요
 ```
 
-| 환경 변수                                                                                                                            | 내용                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `DB_URL`                                                                                                                             | `jdbc:postgresql://<주소>:<포트>/analysis`                                             |
-| `DB_USERNAME`, `DB_PASSWORD`                                                                                                         | 이 서비스의 DB 계정                                                                    |
-| `RABBITMQ_URL`                                                                                                                       | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 DB에 쌓인다 |
-| `OIDC_ISSUER`, `OIDC_JWKS_URI`                                                                                                       | 토큰을 발급한 곳과 서명 열쇠의 주소                                                    |
-| `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`                                                                                               | 다른 서비스를 부를 토큰을 받는 주소와 비밀값                                           |
-| `MARKET_DATA_URL`, `TREND_DATA_URL`, `INSIGHT_URL`                                                                                   | 부르는 서비스의 주소                                                                   |
-| `SAVED_KR_STOCKS_LIMIT`, `SAVED_US_STOCKS_LIMIT`, `SAVED_NAVER_KEYWORDS_LIMIT`, `SAVED_GOOGLE_KEYWORDS_LIMIT`                        | 사용자별 저장 한도. 기본은 100, 30, 100, 3                                             |
-| `DAILY_COLLECTIONS_LIMIT`, `DAILY_KEYWORD_DISCOVERIES_LIMIT`, `DAILY_KR_STOCK_DISCOVERIES_LIMIT`, `DAILY_US_STOCK_DISCOVERIES_LIMIT` | 사용자별 하루 횟수. 기본은 10, 3, 10, 1                                                |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                           | 메일 서버. 포트의 기본은 587이고, 계정이 비어 있으면 로그인하지 않는다                 |
-| `SMTP_STARTTLS`                                                                                                                      | 기본은 `true`이고 암호화하지 못하면 보내지 않는다. 로컬의 가짜 우편함에서만 끈다       |
-| `MAIL_FROM`, `WEB_URL`                                                                                                               | 보내는 주소, 메일의 링크가 여는 `web`의 주소                                           |
-| `MAIL_DAILY_LIMIT`                                                                                                                   | 메일 업체가 하루에 받아 주는 통 수. 기본은 300                                         |
-| `MAIL_DAILY_CONFIRMATIONS`                                                                                                           | 그중 확인 메일에 쓸 수 있는 통 수. 기본은 100                                          |
-| `POPULAR_KEEP`                                                                                                                       | "요즘 많이 보는 것"을 다시 세는 간격. 기본은 `5m`                                      |
-| `WEEKLY_MAIL_SCHEDULE`                                                                                                               | 보낼 사람을 찾는 때. 기본은 월, 화요일 18~21시에 5분마다                               |
+| 환경 변수                                                                                                                            | 내용                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `DB_URL`                                                                                                                             | `jdbc:postgresql://<주소>:<포트>/analysis`                                                      |
+| `DB_USERNAME`, `DB_PASSWORD`                                                                                                         | 이 서비스의 DB 계정                                                                             |
+| `RABBITMQ_URL`                                                                                                                       | `amqp://<계정>:<비밀번호>@<주소>:5672`. 멈춰 있어도 서비스는 뜨고 이벤트는 DB에 쌓인다          |
+| `OIDC_ISSUER`, `OIDC_JWKS_URI`                                                                                                       | 토큰을 발급한 곳과 서명 열쇠의 주소                                                             |
+| `OIDC_TOKEN_URI`, `OIDC_CLIENT_SECRET`                                                                                               | 다른 서비스를 부를 토큰을 받는 주소와 비밀값                                                    |
+| `MARKET_DATA_URL`, `TREND_DATA_URL`, `INSIGHT_URL`                                                                                   | 부르는 서비스의 주소                                                                            |
+| `SAVED_KR_STOCKS_LIMIT`, `SAVED_US_STOCKS_LIMIT`, `SAVED_NAVER_KEYWORDS_LIMIT`, `SAVED_GOOGLE_KEYWORDS_LIMIT`                        | 사용자별 저장 한도. 기본은 100, 30, 100, 3                                                      |
+| `DAILY_COLLECTIONS_LIMIT`, `DAILY_KEYWORD_DISCOVERIES_LIMIT`, `DAILY_KR_STOCK_DISCOVERIES_LIMIT`, `DAILY_US_STOCK_DISCOVERIES_LIMIT` | 사용자별 하루 횟수. 기본은 10, 3, 10, 1                                                         |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                           | 메일 서버. 포트의 기본은 587이고, 계정이 비어 있으면 로그인하지 않는다                          |
+| `SMTP_STARTTLS`                                                                                                                      | 기본은 `true`이고 암호화하지 못하면 보내지 않는다. 로컬의 가짜 우편함에서만 끈다                |
+| `MAIL_FROM`, `WEB_URL`                                                                                                               | 보내는 주소, 메일의 링크가 여는 `web`의 주소                                                    |
+| `MAIL_DAILY_LIMIT`                                                                                                                   | 메일 업체가 하루에 받아 주는 통 수. 기본은 300                                                  |
+| `MAIL_DAILY_CONFIRMATIONS`                                                                                                           | 그중 확인 메일에 쓸 수 있는 통 수. 기본은 100                                                   |
+| `POPULAR_KEEP`                                                                                                                       | "요즘 많이 보는 것"을 다시 세는 간격. 기본은 `5m`                                               |
+| `WEEKLY_MAIL_SCHEDULE`                                                                                                               | 보낼 사람을 찾는 때. 기본은 월, 화요일 18~21시에 5분마다                                        |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`                                                                                                 | 요청 추적을 보낼 주소. 없으면 보내지 않는다([ADR-0040](../../docs/adr/0040-request-tracing.md)) |
 
 - 상태 확인: `/actuator/health/liveness`(살아 있음), `/actuator/health/readiness`(DB까지 준비됨)
 - DB 변경 파일은 `src/main/resources/db/migration/`에 둔다. 켜질 때 Flyway가 적용한다.

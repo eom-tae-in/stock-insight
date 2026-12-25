@@ -80,7 +80,7 @@ KUBECONFIG=~/.kube/stock-insight.yaml kubectl get nodes   # 두 대가 Ready
 
 서버를 올린 뒤 한 번 한다. 규칙을 고쳤을 때도 3을 다시 실행한다. 정한 이유는 [ADR-0038](../../docs/adr/0038-observability-details.md)에 있다.
 
-1. **Grafana Cloud:** 무료로 가입한다. 만들어진 스택의 Details에서 Prometheus와 Loki의 주소와 사용자 번호를 본다. Access Policies에서 `metrics:write`, `logs:write` 권한만 가진 토큰을 만든다. 이 다섯 값이 Secret `alloy`가 된다([배포 설정](../../deploy/README.md)의 "운영 비밀값"). 주소는 `/api/prom/push`, `/loki/api/v1/push`까지 적는다.
+1. **Grafana Cloud:** 무료로 가입한다. 만들어진 스택의 Details에서 Prometheus와 Loki의 주소와 사용자 번호, OpenTelemetry(OTLP)의 주소와 스택 번호를 본다. Access Policies에서 `metrics:write`, `logs:write`, `traces:write` 권한만 가진 토큰을 만든다. 이 일곱 값이 Secret `alloy`가 된다([배포 설정](../../deploy/README.md)의 "운영 비밀값"). 주소는 `/api/prom/push`, `/loki/api/v1/push`까지, OTLP는 `/otlp`까지 적는다.
 2. **Discord:** 알림을 받을 채널의 설정 → 연동 → 웹후크에서 주소를 만든다. 휴대폰에서 그 채널의 알림을 켠다.
 3. **규칙 넣기:** 스택의 Grafana에서 Administration → Service accounts에 Admin 권한 계정과 토큰을 만들고 실행한다. 상태 파일은 서버와 같은 버킷에 두므로 위의 `AWS_*`와 `TF_VAR_state_passphrase`도 필요하다.
 
