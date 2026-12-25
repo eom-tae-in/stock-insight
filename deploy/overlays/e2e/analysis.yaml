@@ -14,3 +14,5 @@ spec:
               value: 'false'
             - name: WEEKLY_MAIL_SCHEDULE
               value: '*/5 * * * * *' # 요일과 상관없이 5초마다 보낼 것을 찾는다
+            - name: POPULAR_KEEP
+              value: 0s # 저장한 것이 "요즘 많이 보는 것"에 바로 나오는지 본다

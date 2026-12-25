@@ -46,7 +46,9 @@ async function provider(): Promise<oidc.Configuration> {
         undefined,
         oidc.ClientSecretBasic(config.clientSecret),
         {
-          timeout: 5,
+          // 갱신을 기다리다 먼저 끊으면 auth는 토큰을 바꿨는데 여기는 받지 못해 로그아웃된다(ADR-0039).
+          // 갱신을 잠그는 시간(store.ts의 30초)보다는 짧아야 한다.
+          timeout: 20,
           [oidc.customFetch]: fetchFromAuth,
           execute:
             config.allowLocalHttp && new URL(config.issuer).protocol === 'http:'

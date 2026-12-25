@@ -40,6 +40,7 @@ export function ChangeCard({ change }: { readonly change: Change }) {
         <h2 className="text-base leading-6 font-semibold">
           <Link
             href={cardHref(card)}
+            prefetch={false}
             className="after:absolute after:inset-0 after:rounded-lg"
           >
             {name}

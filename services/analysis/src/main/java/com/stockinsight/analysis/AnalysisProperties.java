@@ -5,7 +5,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("analysis")
-record AnalysisProperties(Services services, Saved saved, Daily daily, Mail mail) {
+record AnalysisProperties(Services services, Saved saved, Daily daily, Mail mail, Duration popularKeep) {
     record Services(URI marketData, URI trendData, URI insight, Duration connectTimeout, Duration readTimeout) {}
 
     record Saved(int krStocks, int usStocks, int naverKeywords, int googleKeywords) {

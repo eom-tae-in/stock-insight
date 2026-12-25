@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -68,9 +69,10 @@ func (a *API) getPriceSeries(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	now := a.Now()
+	calendars := a.calendars(now)
 	result := make([]*priceSeries, 0, len(listings))
 	for _, listing := range listings {
-		series, err := a.series(r, listing, interval, now)
+		series, err := a.series(r, listing, calendars, interval, now)
 		if err != nil {
 			return err
 		}
@@ -79,20 +81,46 @@ func (a *API) getPriceSeries(w http.ResponseWriter, r *http.Request) error {
 	return writeJSON(w, http.StatusOK, map[string]any{"series": result})
 }
 
+// calendars는 한 요청에서 읽은 달력이다. 나라마다 하나라 종목마다 다시 읽지 않는다.
+type calendars struct {
+	store *store.Store
+	from  time.Time
+	read  map[string]*store.Calendar
+}
+
+func (a *API) calendars(now time.Time) *calendars {
+	return &calendars{a.Store, firstDay(now), map[string]*store.Calendar{}}
+}
+
+func (c *calendars) of(ctx context.Context, name string) (*store.Calendar, error) {
+	if calendar := c.read[name]; calendar != nil {
+		return calendar, nil
+	}
+	calendar, err := c.store.ReadCalendar(ctx, name, c.from)
+	if err == nil {
+		c.read[name] = calendar
+	}
+	return calendar, err
+}
+
+// firstDay는 계산에 필요한 첫날이다.
+func firstDay(now time.Time) time.Time {
+	return fiveYearsAgo(now).AddDate(0, 0, -warmUp)
+}
+
 func fiveYearsAgo(now time.Time) time.Time {
 	return market.DateIn(now, market.Seoul).AddDate(-5, 0, 0)
 }
 
 func (a *API) series(
-	r *http.Request, listing store.Listing, interval metrics.Interval, now time.Time,
+	r *http.Request, listing store.Listing, calendars *calendars, interval metrics.Interval, now time.Time,
 ) (*priceSeries, error) {
 	since := fiveYearsAgo(now)
-	from := since.AddDate(0, 0, -warmUp)
-	data, err := a.Store.ReadSeries(r.Context(), listing.ID, from)
+	data, err := a.Store.ReadSeries(r.Context(), listing.ID, firstDay(now))
 	if err != nil {
 		return nil, err
 	}
-	calendar, err := a.Store.ReadCalendar(r.Context(), listing.Calendar, from)
+	calendar, err := calendars.of(r.Context(), listing.Calendar)
 	if err != nil {
 		return nil, err
 	}
