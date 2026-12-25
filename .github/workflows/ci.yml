@@ -78,7 +78,7 @@ jobs:
       - name: 쿠버네티스 규격과 우리 규칙
         shell: bash
         run: |
-          for folder in overlays/e2e overlays/prod edge argocd sealed-secrets; do
+          for folder in overlays/e2e overlays/prod edge monitoring argocd sealed-secrets; do
             kubectl kustomize "deploy/$folder" > "$RUNNER_TEMP/rendered.yaml"
             # Argo CD와 Sealed Secrets가 더한 종류는 공개된 규격이 없어 건너뛴다.
             docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary \
@@ -105,14 +105,16 @@ jobs:
     timeout-minutes: 10
     env:
       TF_VAR_state_passphrase: only-for-this-test-0000
-      TOFU: docker run --rm -e TF_VAR_state_passphrase -v ${{ github.workspace }}:/repo -w /repo/infra/tofu/server ghcr.io/opentofu/opentofu:1.13.13
+      TOFU: docker run --rm -e TF_VAR_state_passphrase -v ${{ github.workspace }}:/repo -w /repo/infra/tofu ghcr.io/opentofu/opentofu:1.13.13
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # 계정 없이 가짜 공급자로 본다. 서버를 만들거나 바꾸지 않는다.
-      - run: $TOFU fmt -check -recursive ..
-      - run: $TOFU init -backend=false -lockfile=readonly
-      - run: $TOFU validate
-      - run: $TOFU test
+      - run: $TOFU fmt -check -recursive
+      - run: $TOFU -chdir=server init -backend=false -lockfile=readonly
+      - run: $TOFU -chdir=server validate
+      - run: $TOFU -chdir=server test
+      - run: $TOFU -chdir=grafana init -backend=false -lockfile=readonly
+      - run: $TOFU -chdir=grafana validate
 
   contracts:
     needs: scope
@@ -288,6 +290,13 @@ jobs:
           E2E_TARGET: k3d
       - name: 서버와 서비스가 쓴 메모리
         run: kubectl top nodes && kubectl top pods --all-namespaces --sort-by=memory && df -h /
+      - name: 장애를 내면 알림이 오는지 확인
+        run: |
+          cd "$(mktemp -d)"
+          curl -fsSLo tofu.tar.gz https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_linux_arm64.tar.gz
+          echo '379df860e3b0961bb78d25762a6ef2b670a461cf40df4da9684221b4d9625a8e  tofu.tar.gz' | sha256sum --check
+          tar -xzf tofu.tar.gz tofu && sudo install tofu /usr/local/bin
+          "$GITHUB_WORKSPACE/deploy/monitoring-check/run.sh"
       - if: failure()
         run: |
           kubectl get pods --all-namespaces -o wide

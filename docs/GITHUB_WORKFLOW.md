@@ -202,14 +202,14 @@ Closes #
 
 **지금 도는 것과 아직 없는 것** (5-C 기준)
 
-| 단계 | 지금                                                                                                                                                                            | 나중에                   |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| ①    | 서비스 7개와 약속서 전부. Vercel 미리보기는 넣지 않습니다(사용자 요청)                                                                                                          |                          |
-| ②    | `auth`: 통합 검사가 받은 응답을 모두 약속서와 비교. `web`: 약속서로 만든 타입이 최신인지 확인. `api-gateway`: 약속서의 모든 주소가 맞는 서비스로 가는지 확인                    | API를 처음 만드는 PR마다 |
-| ③    | `.github/checks/migrations.mjs`                                                                                                                                                 |                          |
-| ④    | ARM 러너에서 [Compose](../infra/local/README.md)로 전체를 띄워 모두 준비되는지 확인하고, 같은 이미지를 [k3d](../deploy/README.md)에 올려 [핵심 흐름 E2E](../e2e/README.md) 실행 |                          |
-| ⑤    | 코드는 `.github/checks/boundaries.mjs`, DB는 `infra/local/check.sh`, 비밀값은 `.github/checks/manifests.mjs`                                                                    |                          |
-| ⑥    | 서버 설정은 `tofu test`, 규격은 `kubeconform`, 우리 규칙은 `.github/checks/manifests.mjs`, 이미지 버전 파일은 `.github/checks/images.mjs`                                       |                          |
+| 단계 | 지금                                                                                                                                                                               | 나중에                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| ①    | 서비스 7개와 약속서 전부. Vercel 미리보기는 넣지 않습니다(사용자 요청)                                                                                                             |                          |
+| ②    | `auth`: 통합 검사가 받은 응답을 모두 약속서와 비교. `web`: 약속서로 만든 타입이 최신인지 확인. `api-gateway`: 약속서의 모든 주소가 맞는 서비스로 가는지 확인                       | API를 처음 만드는 PR마다 |
+| ③    | `.github/checks/migrations.mjs`                                                                                                                                                    |                          |
+| ④    | ARM 러너에서 [Compose](../infra/local/README.md)로 전체를 띄워 모두 준비되는지 확인하고, 같은 이미지를 [k3d](../deploy/README.md)에 올려 [핵심 흐름 E2E](../e2e/README.md) 실행    |                          |
+| ⑤    | 코드는 `.github/checks/boundaries.mjs`, DB는 `infra/local/check.sh`, 비밀값은 `.github/checks/manifests.mjs`                                                                       |                          |
+| ⑥    | 서버 설정은 `tofu test`, 알림은 `deploy/monitoring-check/run.sh`, 규격은 `kubeconform`, 우리 규칙은 `.github/checks/manifests.mjs`, 이미지 버전 파일은 `.github/checks/images.mjs` |                          |
 
 - 필수 검사 이름은 `all-checks` 하나입니다. 다른 검사가 하나라도 성공이 아니면(취소, 건너뜀 포함) 실패합니다.
 - `dev`에 병합된 뒤에도 같은 검사가 돌아 다음 PR이 쓸 캐시를 만듭니다.
@@ -229,7 +229,7 @@ Closes #
 
 ## 5-2. CD: 병합 후 배포 흐름 (사용자 결정 2026-10-14)
 
-워크플로는 `.github/workflows/deploy.yml`입니다. 아직 실제로 돌려 보지 않았고, 7의 Discord 알림은 6-B에서 만듭니다.
+워크플로는 `.github/workflows/deploy.yml`입니다. 아직 실제로 돌려 보지 않았습니다.
 
 1. `dev` → `prod` PR이 병합되면 워크플로가 서비스마다 이미지 버전 파일에 적힌 커밋과 지금 커밋을 비교합니다. `services/<이름>/`이 바뀐 서비스만 `prod` 병합 커밋 해시로 이미지를 만들어 GHCR에 올립니다. 비교하려면 전체 이력을 내려받아야 합니다(`fetch-depth: 0`).
 2. 이미지가 모두 올라가면 이미지 버전 파일(`deploy/overlays/prod/images/`)을 고치는 PR 하나를 `prod`로 만듭니다(GitHub App 토큰, 제목 예: `[CHORE] analysis, web 이미지 7c1d0e4로 갱신`, 이슈 없이 만드는 자동 PR).
@@ -237,7 +237,7 @@ Closes #
 4. 통과하면 GitHub 자동 병합(squash)으로 병합됩니다.
 5. 운영 서버 안의 Argo CD가 `prod` 브랜치의 `deploy/`를 약 3분마다 읽다가 바뀐 버전을 쿠버네티스에 적용합니다.
 6. 쿠버네티스가 GHCR에서 새 이미지를 받아 새 컨테이너를 먼저 띄우고, 준비 확인(readiness)을 통과하면 옛 컨테이너를 내립니다.
-7. 배포 성공·실패는 Argo CD 알림으로 Discord에 보냅니다.
+7. 배포 성공·실패는 Argo CD 알림으로 Discord에 보냅니다(`deploy/argocd/notifications.yaml`).
 8. 되돌리기: 2의 PR을 revert하면 Argo CD가 이전 버전으로 맞춥니다. 되돌리는 PR도 이미지 버전 파일만 바꾸므로 `prod`로 바로 보냅니다. 원인을 `dev`에서 고치기 전에는 `prod`에 병합하지 않습니다.
 
 - **`prod`를 `dev`로 되돌려 합치지 않습니다.** 이미지 버전 파일은 `prod`에서만 바뀌고 `dev`에서는 검사가 막으므로, 다음 병합에서도 충돌 없이 `prod`의 값이 남습니다([ADR-0025](./adr/0025-monorepo-ci-cd.md)).

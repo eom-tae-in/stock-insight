@@ -10,6 +10,7 @@
 ## 결정
 
 - OpenTelemetry로 지표, 로그, 추적을 모아 Alloy를 거쳐 Grafana Cloud 무료 등급으로 보낸다. 보관은 14일이다.
+  무엇을 모으고 언제 알릴지는 [ADR-0038](./0038-observability-details.md)에 있다. 추적은 아직 모으지 않는다.
 - 알림은 Discord 웹훅으로 받는다.
 - 반드시 알릴 것: 서비스 중단, 큐 적체와 DLQ, 공급자 실패와 한도, 수집 지연, 디스크, 백업 실패
 - PostgreSQL은 매일 전체 백업하고 WAL을 7일 보관한다. 저장소는 Cloudflare R2다.
